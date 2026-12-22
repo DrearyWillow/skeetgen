@@ -10,13 +10,13 @@ import { create_pagination } from '../utils/pagination';
 
 export interface QuotePageProps {
 	uri: At.Uri;
-	quote_uris: At.Uri[];
+	items: At.Uri[];
 	total_quotes: number;
 	current_page: number;
 	total_pages: number;
 }
 
-export function QuotePage({ uri, quote_uris, total_quotes, current_page, total_pages }: QuotePageProps) {
+export function QuotePage({ uri, items, total_quotes, current_page, total_pages }: QuotePageProps) {
 	const { archives, posts } = get_page_context();
 	const archive = archives.get(get_repo_id(uri));
 
@@ -46,7 +46,7 @@ export function QuotePage({ uri, quote_uris, total_quotes, current_page, total_p
 			</div>
 
 			<div class="QuotePage__feed">
-				{repeat(quote_uris, (quote_uri, idx) => {
+				{repeat(items, (quote_uri, idx) => {
 					return (
 						<>
 							{idx !== 0 ? <hr class="QuotePage__feedSeparator" /> : null}

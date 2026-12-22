@@ -3,40 +3,37 @@ import { repeat } from '@intrnl/jsx-to-string';
 import { get_asset_url, get_blob_url, get_relative_url, sanitize_did } from '../utils/url.ts';
 
 import { create_pagination } from '../utils/pagination.ts';
-import { create_timeline_slices, type PostTuple } from '../utils/timeline.ts';
+import {
+	create_timeline_slices,
+	TIMELINE_LABELS,
+	type PostTuple,
+	type TimelineType,
+} from '../utils/timeline.ts';
 
 import FeedPost from '../components/FeedPost.tsx';
 import Page from '../components/Page.tsx';
 import { get_blob_str, type ContextData } from '../context.ts';
 import { format_long } from '../intl/number.ts';
-import type { TimelineType, TimelineTypeRecord } from './TimelinePage.tsx';
 
 export interface ProfilePageProps {
 	type: TimelineType;
 	current_page: number;
 	total_pages: number;
-	posts: PostTuple[];
+	items: PostTuple[];
 	profile_archive: ContextData;
-	post_counts: TimelineTypeRecord;
+	post_counts: Record<TimelineType, number>;
 }
-
-const TYPE_LABELS: Record<string, string> = {
-	posts: 'Posts',
-	with_replies: 'Replies',
-	media: 'Media',
-	videos: 'Videos',
-};
 
 export function ProfilePage({
 	type,
 	current_page,
 	total_pages,
-	posts,
+	items,
 	profile_archive,
 	post_counts,
 }: ProfilePageProps) {
-	const label = TYPE_LABELS[type] ?? type;
-	const slices = create_timeline_slices(posts);
+	const label = TIMELINE_LABELS[type];
+	const slices = create_timeline_slices(items);
 	const pagination = create_pagination(current_page, total_pages);
 
 	const prefix = `profile/${sanitize_did(profile_archive.profile.did)}`;
@@ -194,7 +191,7 @@ function FilterButton({ active, type, prefix, count }: FilterButtonProps) {
 			href={get_relative_url(`/${prefix}/${type}/1.html`)}
 			class={'Interactive Interactive--primary Filter' + (active ? ' Filter--active' : '')}
 		>
-			{`${TYPE_LABELS[type] ?? type} (${format_long(count || 0)})`}
+			{`${TIMELINE_LABELS[type]} (${format_long(count || 0)})`}
 		</a>
 	);
 }

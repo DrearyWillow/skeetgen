@@ -1,13 +1,11 @@
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
-// import { uri_to_postref } from './url';
 
-// import { get_page_context } from '../context.ts';
+import type { ExtendedEmbed } from './embed.ts';
 
-export type PostTuple = [rkey: string, post: AppBskyFeedPost.Record];
+export type PostTuple = [uri: At.Uri, post: AppBskyFeedPost.Record];
 
 export interface TimelineItem {
 	uri: At.Uri;
-	// postref: string;
 	post: AppBskyFeedPost.Record;
 }
 
@@ -39,7 +37,6 @@ export function create_timeline_slices(arr: PostTuple[]) {
 
 		const item: TimelineItem = {
 			uri: uri,
-			// postref: uri_to_postref(uri),
 			post: post,
 		};
 
@@ -75,4 +72,42 @@ export function create_timeline_slices(arr: PostTuple[]) {
 	}
 
 	return slices;
+}
+
+export type TimelineType = 'posts' | 'with_replies' | 'media' | 'videos';
+
+export const TIMELINE_LABELS: Record<TimelineType, string> = {
+	posts: 'Posts',
+	with_replies: 'Replies',
+	media: 'Media',
+	videos: 'Videos',
+};
+
+export const TIMELINE_TYPES = Object.keys(TIMELINE_LABELS) as TimelineType[];
+
+/** Sorts posts newest-first, and picks out which ones belong to each timeline */
+export function create_timelines(posts: Iterable<PostTuple>): Record<TimelineType, PostTuple[]> {
+	const sorted = Array.from(posts, (tuple) => ({ tuple: tuple, ts: get_timestamp(tuple[1]) }))
+		.sort((a, b) => b.ts - a.ts)
+		.map(({ tuple }) => tuple);
+
+	return {
+		posts: sorted.filter(([, post]) => post.reply === undefined),
+		with_replies: sorted,
+		media: sorted.filter(([, post]) => {
+			const type = get_media_type(post);
+			return type === 'app.bsky.embed.images' || type === 'app.bsky.embed.video';
+		}),
+		videos: sorted.filter(([, post]) => get_media_type(post) === 'app.bsky.embed.video'),
+	};
+}
+
+function get_timestamp(post: AppBskyFeedPost.Record) {
+	const ts = new Date(post.createdAt).getTime();
+	return Number.isNaN(ts) ? 0 : ts;
+}
+
+function get_media_type(post: AppBskyFeedPost.Record) {
+	const embed = post.embed as ExtendedEmbed | undefined;
+	return embed?.$type === 'app.bsky.embed.recordWithMedia' ? embed.media.$type : embed?.$type;
 }

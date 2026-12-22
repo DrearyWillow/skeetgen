@@ -3,31 +3,26 @@ import { repeat } from '@intrnl/jsx-to-string';
 import { get_asset_url, get_relative_url } from '../utils/url.ts';
 
 import { create_pagination } from '../utils/pagination.ts';
-import { create_timeline_slices, type PostTuple } from '../utils/timeline.ts';
+import {
+	create_timeline_slices,
+	TIMELINE_LABELS,
+	type PostTuple,
+	type TimelineType,
+} from '../utils/timeline.ts';
 
 import FeedPost from '../components/FeedPost.tsx';
 import Page from '../components/Page.tsx';
-
-export type TimelineType = 'posts' | 'with_replies' | 'media' | 'videos';
-export type TimelineTypeRecord = Record<TimelineType, number>;
 
 export interface TimelinePageProps {
 	type: TimelineType;
 	current_page: number;
 	total_pages: number;
-	posts: PostTuple[];
+	items: PostTuple[];
 }
 
-const TYPE_LABELS: Record<string, string> = {
-	posts: 'Posts',
-	with_replies: 'Replies',
-	media: 'Media',
-	videos: 'Videos',
-};
-
-export function TimelinePage({ type, current_page, total_pages, posts }: TimelinePageProps) {
-	const label = TYPE_LABELS[type] ?? type;
-	const slices = create_timeline_slices(posts);
+export function TimelinePage({ type, current_page, total_pages, items }: TimelinePageProps) {
+	const label = TIMELINE_LABELS[type];
+	const slices = create_timeline_slices(items);
 
 	const pagination = create_pagination(current_page, total_pages);
 
@@ -155,7 +150,7 @@ function FilterButton({ active, type }: FilterButtonProps) {
 			href={get_relative_url(`/timeline/${type}/1.html`)}
 			class={'Interactive Interactive--primary Filter' + (active ? ' Filter--active' : '')}
 		>
-			{TYPE_LABELS[type] ?? type}
+			{TIMELINE_LABELS[type]}
 		</a>
 	);
 }

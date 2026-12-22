@@ -1,3 +1,4 @@
+import type { TrustedHTML } from '@intrnl/jsx-to-string';
 import { showSaveFilePicker, type FileSystemFileHandle } from 'native-file-system-adapter';
 
 import type { DidDocument } from '@mary/bluesky-client';
@@ -29,6 +30,12 @@ import {
 import { chunked } from '../templates/utils/misc.ts';
 import { create_posts_graph } from '../templates/utils/posts.ts';
 import {
+	create_timelines,
+	TIMELINE_TYPES,
+	type PostTuple,
+	type TimelineType,
+} from '../templates/utils/timeline.ts';
+import {
 	get_tid_segment,
 	make_bsky_post_aturi,
 	sanitize_did,
@@ -37,13 +44,8 @@ import {
 
 import { SearchPage } from '../templates/pages/SearchPage.tsx';
 import { ThreadPage } from '../templates/pages/ThreadPage.tsx';
-import {
-	TimelinePage,
-	type TimelineType,
-	type TimelineTypeRecord,
-} from '../templates/pages/TimelinePage.tsx';
+import { TimelinePage } from '../templates/pages/TimelinePage.tsx';
 import { WelcomePage } from '../templates/pages/WelcomePage.tsx';
-import type { ExtendedEmbed } from '../templates/utils/embed.ts';
 import { ProfilePage } from '../templates/pages/ProfilePage.tsx';
 import { QuotePage } from '../templates/pages/QuotePage.tsx';
 
@@ -190,187 +192,42 @@ class GenerateArchiveForm extends HTMLElement {
 	}
 
 	async render_profile_pages(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
-		signal.throwIfAborted();
-
 		for (const [did, archive] of ctx.archives) {
-			const did_posts = new Map();
-			for (const [rkey, post] of archive.records.posts) {
-				did_posts.set(make_bsky_post_aturi(did, rkey), post);
-			}
+			signal.throwIfAborted();
 
-			// Collect all [uri, post] pairs into an array
-			const post_tuples = [...did_posts];
+			const posts = Array.from(
+				archive.records.posts,
+				([rkey, post]): PostTuple => [make_bsky_post_aturi(did, rkey), post],
+			);
 
-			// Sort newest-first by createdAt
-			post_tuples.sort((a, b) => {
-				const dateA = new Date(a[1].createdAt).getTime();
-				const dateB = new Date(b[1].createdAt).getTime();
+			const timelines = create_timelines(posts);
 
-				const safeA = Number.isNaN(dateA) ? 0 : dateA;
-				const safeB = Number.isNaN(dateB) ? 0 : dateB;
-
-				return safeB - safeA;
-			});
-
-			const root_posts = post_tuples.filter(([, post]) => post.reply === undefined);
-
-			const media_posts = post_tuples.filter(([, post]) => {
-				const embed = post.embed as ExtendedEmbed;
-				return (
-					embed !== undefined &&
-					(embed.$type === 'app.bsky.embed.images' ||
-						embed.$type === 'app.bsky.embed.video' ||
-						(embed.$type === 'app.bsky.embed.recordWithMedia' &&
-							(embed.media.$type === 'app.bsky.embed.images' ||
-								embed.media.$type === 'app.bsky.embed.video')))
-				);
-			});
-
-			const video_posts = post_tuples.filter(([, post]) => {
-				const embed = post.embed as ExtendedEmbed;
-				return (
-					embed !== undefined &&
-					(embed.$type === 'app.bsky.embed.video' ||
-						(embed.$type === 'app.bsky.embed.recordWithMedia' &&
-							embed.media.$type === 'app.bsky.embed.video'))
-				);
-			});
-
-			const post_counts: TimelineTypeRecord = {
-				posts: root_posts.length,
-				with_replies: post_tuples.length,
-				media: media_posts.length,
-				videos: video_posts.length,
+			const post_counts: Record<TimelineType, number> = {
+				posts: timelines.posts.length,
+				with_replies: timelines.with_replies.length,
+				media: timelines.media.length,
+				videos: timelines.videos.length,
 			};
 
-			await write_profile_pages('posts', root_posts, archive, post_counts);
-			await write_profile_pages('with_replies', post_tuples, archive, post_counts);
-			await write_profile_pages('media', media_posts, archive, post_counts);
-			await write_profile_pages('videos', video_posts, archive, post_counts);
-		}
+			for (const type of TIMELINE_TYPES) {
+				const dir = `profile/${sanitize_did(did)}/${type}`;
 
-		async function write_profile_pages(
-			type: TimelineType,
-			tuples: [uri: string, post: AppBskyFeedPost.Record][],
-			archive: ContextData,
-			post_counts: TimelineTypeRecord,
-		) {
-			const pages = chunked(tuples, 50);
-
-			// Push an empty page
-			if (pages.length === 0) {
-				pages.push([]);
-			}
-
-			for (let i = 0, ilen = pages.length; i < ilen; i++) {
-				const page = pages[i];
-
-				const path = `profile/${sanitize_did(archive.profile.did)}/${type}/${i + 1}.html`;
-				await write_page(writable, ctx, path, () =>
-					ProfilePage({
-						type: type,
-						current_page: i + 1,
-						total_pages: ilen,
-						posts: page,
-						profile_archive: archive,
-						post_counts: post_counts,
-					}),
+				await write_paginated(writable, ctx, dir, timelines[type], (page) =>
+					ProfilePage({ ...page, type: type, profile_archive: archive, post_counts: post_counts }),
 				);
 			}
 		}
 	}
 
 	async render_timeline_pages(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
-		// Render timelines
-		{
-			signal.throwIfAborted();
+		signal.throwIfAborted();
 
-			// Collect all [uri, post] pairs into an array
-			const post_tuples = [...ctx.posts];
+		const timelines = create_timelines(ctx.posts);
 
-			// Sort newest-first by createdAt
-			{
-				post_tuples.sort((a, b) => {
-					const dateA = new Date(a[1].createdAt).getTime();
-					const dateB = new Date(b[1].createdAt).getTime();
-
-					const safeA = Number.isNaN(dateA) ? 0 : dateA;
-					const safeB = Number.isNaN(dateB) ? 0 : dateB;
-
-					return safeB - safeA;
-				});
-			}
-
-			// All posts
-			{
-				await write_timeline_pages('with_replies', post_tuples);
-			}
-
-			// Root posts only
-			{
-				const root_posts = post_tuples.filter(([, post]) => post.reply === undefined);
-				await write_timeline_pages('posts', root_posts);
-			}
-
-			// Image or video posts only
-			{
-				const media_posts = post_tuples.filter(([, post]) => {
-					const embed = post.embed as ExtendedEmbed;
-
-					return (
-						embed !== undefined &&
-						(embed.$type === 'app.bsky.embed.images' ||
-							embed.$type === 'app.bsky.embed.video' ||
-							(embed.$type === 'app.bsky.embed.recordWithMedia' &&
-								(embed.media.$type === 'app.bsky.embed.images' ||
-									embed.media.$type === 'app.bsky.embed.video')))
-					);
-				});
-
-				await write_timeline_pages('media', media_posts);
-			}
-
-			// Video posts only
-			{
-				const video_posts = post_tuples.filter(([, post]) => {
-					const embed = post.embed as ExtendedEmbed;
-
-					return (
-						embed !== undefined &&
-						(embed.$type === 'app.bsky.embed.video' ||
-							(embed.$type === 'app.bsky.embed.recordWithMedia' &&
-								embed.media.$type === 'app.bsky.embed.video'))
-					);
-				});
-
-				await write_timeline_pages('videos', video_posts);
-			}
-		}
-
-		async function write_timeline_pages(
-			type: TimelineType,
-			tuples: [uri: string, post: AppBskyFeedPost.Record][],
-		) {
-			const pages = chunked(tuples, 50);
-
-			// Push an empty page
-			if (pages.length === 0) {
-				pages.push([]);
-			}
-
-			for (let i = 0, ilen = pages.length; i < ilen; i++) {
-				const page = pages[i];
-
-				const path = `timeline/${type}/${i + 1}.html`;
-				await write_page(writable, ctx, path, () =>
-					TimelinePage({
-						type: type,
-						current_page: i + 1,
-						total_pages: ilen,
-						posts: page,
-					}),
-				);
-			}
+		for (const type of TIMELINE_TYPES) {
+			await write_paginated(writable, ctx, `timeline/${type}`, timelines[type], (page) =>
+				TimelinePage({ ...page, type: type }),
+			);
 		}
 	}
 
@@ -611,27 +468,9 @@ class GenerateArchiveForm extends HTMLElement {
 		signal.throwIfAborted();
 
 		for (const [uri, quote_uris] of ctx.quotes) {
-			const pages = chunked(quote_uris, 50);
-
-			// Push an empty page
-			if (pages.length === 0) {
-				pages.push([]);
-			}
-
-			for (let i = 0, ilen = pages.length; i < ilen; i++) {
-				const page = pages[i];
-
-				const path = `quotes/${uri_to_postref(uri)}/${i + 1}.html`;
-				await write_page(writable, ctx, path, () =>
-					QuotePage({
-						uri: uri,
-						quote_uris: page,
-						total_quotes: quote_uris.length,
-						current_page: i + 1,
-						total_pages: ilen,
-					}),
-				);
-			}
+			await write_paginated(writable, ctx, `quotes/${uri_to_postref(uri)}`, quote_uris, (page) =>
+				QuotePage({ ...page, uri: uri, total_quotes: quote_uris.length }),
+			);
 		}
 	}
 
@@ -717,6 +556,33 @@ async function write_page(
 	const data = render_page({ context: { ...ctx, path: `/${path}` }, render: render });
 
 	await writable.write(write_tar_entry({ filename: path, data: data }));
+}
+
+interface PaginatedPage<T> {
+	current_page: number;
+	total_pages: number;
+	items: T[];
+}
+
+/** Writes `1.html`, `2.html`, and so on. There's always at least one page, even with nothing to show. */
+async function write_paginated<T>(
+	writable: FileSystemWritableFileStream,
+	ctx: BaseContext,
+	dir: string,
+	items: T[],
+	render: (page: PaginatedPage<T>) => TrustedHTML,
+) {
+	const pages = chunked(items, 50);
+
+	if (pages.length === 0) {
+		pages.push([]);
+	}
+
+	for (let i = 0, ilen = pages.length; i < ilen; i++) {
+		await write_page(writable, ctx, `${dir}/${i + 1}.html`, () =>
+			render({ current_page: i + 1, total_pages: ilen, items: pages[i] }),
+		);
+	}
 }
 
 function merge_records<T>(target: Map<string, T>, source: Map<string, T>, overwrite: boolean) {
