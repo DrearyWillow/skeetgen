@@ -1,5 +1,11 @@
 .EmbedPost {
-	@apply overflow-hidden rounded-md border;
+	@apply relative overflow-hidden rounded-md border;
+}
+.EmbedPost__link {
+	@apply absolute inset-0 z-10 rounded-md outline-offset-[-2px];
+}
+.EmbedPost .EmbedVideo {
+	@apply relative z-20;
 }
 
 .EmbedPost__header {

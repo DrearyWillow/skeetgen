@@ -27,7 +27,10 @@ function EmbedPost({ uri, record, large, ctx, path }: EmbedPostProps) {
 	const archive = ctx.get(did);
 
 	return (
-		<a href={get_post_url(uri, ctx, path)} class="EmbedPost Interactive">
+		<div class="EmbedPost Interactive">
+			{/* The link is laid over the card rather than wrapping it, so that videos and alt text buttons inside can sit above it and stay clickable. */}
+			<a href={get_post_url(uri, ctx, path)} aria-label="View quoted post" class="EmbedPost__link"></a>
+
 			<div class="EmbedPost__header">
 				<div class="EmbedPost__avatarContainer">
 					{archive?.profile.avatar ? (
@@ -95,7 +98,7 @@ function EmbedPost({ uri, record, large, ctx, path }: EmbedPostProps) {
 					<EmbedVideo video={video} is_bordered={false} archive={archive} path={path} />
 				</>
 			) : null}
-		</a>
+		</div>
 	);
 }
 
