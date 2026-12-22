@@ -46,12 +46,19 @@ const authors = new Map();
 	const SORT_NEW = 'new';
 	const SORT_OLD = 'old';
 
-	let query = '';
-	let sort = SORT_RELEVANT;
+	// The search is kept in the URL, so that it's still there after going back from
+	// a post, and so it can be linked to.
+	const params = new URLSearchParams(window.location.search);
+
+	let query = params.get('q') ?? '';
+	let sort = [SORT_NEW, SORT_OLD].find((val) => val === params.get('sort')) ?? SORT_RELEVANT;
 
 	/** @type {Post[]} */
 	let results = [];
 	let shown = RESULTS_PER_BATCH;
+
+	update_results();
+	shown = window.history.state?.shown ?? shown;
 
 	const rerender = app({
 		node: document.getElementById('root'),
@@ -107,9 +114,28 @@ const authors = new Map();
 		}
 	}
 
+	function update_url() {
+		const next = new URLSearchParams();
+
+		if (query !== '') {
+			next.set('q', query);
+		}
+		if (sort !== SORT_RELEVANT) {
+			next.set('sort', sort);
+		}
+
+		try {
+			window.history.replaceState({ shown: shown }, '', `?${next}`);
+		} catch {
+			// Browsers can refuse this if it's called too often, or if the archive is
+			// opened directly from disk. Searching still works without it.
+		}
+	}
+
 	function handle_filter_button(ev) {
 		if (sort !== (sort = ev.target.value)) {
 			update_results();
+			update_url();
 			rerender();
 		}
 	}
@@ -118,11 +144,13 @@ const authors = new Map();
 		query = ev.target.value;
 
 		update_results();
+		update_url();
 		rerender();
 	}
 
 	function handle_show_more() {
 		shown += RESULTS_PER_BATCH;
+		update_url();
 		rerender();
 	}
 
