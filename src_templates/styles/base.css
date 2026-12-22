@@ -47,3 +47,10 @@
 .Filter--active {
 	@apply bg-neutral-700/100;
 }
+
+.PageHeader__toggle {
+	@apply ml-auto flex cursor-pointer items-center gap-[6px] text-neutral-400/100;
+}
+.PageHeader__toggle[hidden] {
+	@apply hidden;
+}

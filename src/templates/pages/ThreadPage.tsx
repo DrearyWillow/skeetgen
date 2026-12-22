@@ -5,7 +5,15 @@ import { repeat, type JSXNode } from '@intrnl/jsx-to-string';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 import type { ContextData } from '../context.ts';
 
-import { get_page_context, get_blob_str } from '../context.ts';
+import {
+	get_blob_str,
+	get_page_context,
+	get_post,
+	get_post_archive,
+	has_looked_up_parents,
+	is_outsider,
+} from '../context.ts';
+import { get_replies } from '../utils/posts.ts';
 import {
 	get_blob_url,
 	get_bsky_app_url,
@@ -32,6 +40,8 @@ const enum ExternalReply {
 	NO,
 	// Top-most post is replying to own post, but it no longer exists.
 	SAME_USER,
+	// Top-most post is replying to another user, but it couldn't be found.
+	GONE,
 	// Top-most post is linking to another user.
 	YES,
 }
@@ -42,9 +52,8 @@ export interface ThreadPageProps {
 }
 
 export function ThreadPage({ uri, post }: ThreadPageProps) {
-	const { archives, graph, posts, quotes, gaps } = get_page_context();
-	const did = get_repo_id(uri) as At.DID;
-	const archive = archives.get(did) as ContextData;
+	const { archives, graph, quotes, gaps } = get_page_context();
+	const archive = get_post_archive(uri) as ContextData;
 	const uri_quotes = quotes.get(uri) || [];
 	const uri_gaps = Array.from(gaps.get(uri) || []);
 
@@ -52,7 +61,7 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 	let top_post = post;
 
 	let ancestors: [uri: At.Uri, post: AppBskyFeedPost.Record][] = [];
-	let children: [uri: At.Uri, post: AppBskyFeedPost.Record][] = [];
+	const children = get_replies(uri);
 
 	let reply_state = ExternalReply.NO;
 	let root_uri: At.Uri | undefined;
@@ -61,28 +70,13 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 	{
 		const entry = graph.get(uri);
 		if (entry !== undefined) {
-			// Collect children replies to this post
-			// const posts = archive.records.posts
-			{
-				const descendants = entry.descendants;
-
-				for (let i = 0, ilen = descendants.length; i < ilen; i++) {
-					const child_uri = descendants[i];
-					const child_post = posts.get(child_uri);
-
-					if (child_post !== undefined) {
-						children.push([child_uri, child_post]);
-					}
-				}
-			}
-
 			// Collect parent replies to this post
 			{
 				let parent_uri: string | null | undefined = entry.ancestor;
 				let count = 0;
 
 				while (parent_uri != null && !is_ancestor_overflowing) {
-					const parent_post = posts.get(parent_uri);
+					const parent_post = get_post(parent_uri);
 					if (parent_post === undefined) {
 						break;
 					}
@@ -107,17 +101,21 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 		if (reply !== undefined) {
 			{
 				const parent_uri = reply.parent.uri;
+				const child_uri = top_uri;
 				if (!is_ancestor_overflowing) top_uri = parent_uri;
 				const repo = get_repo_id(parent_uri);
 
-				reply_state = archives.has(repo) ? ExternalReply.SAME_USER : ExternalReply.YES;
+				reply_state = archives.has(repo)
+					? ExternalReply.SAME_USER
+					: has_looked_up_parents(child_uri)
+						? ExternalReply.GONE
+						: ExternalReply.YES;
 			}
 
 			{
 				const reply_root_uri = reply.root.uri;
-				const repo = get_repo_id(reply_root_uri);
 
-				if (archives.has(repo) && posts.has(reply_root_uri)) {
+				if (get_post(reply_root_uri) !== undefined) {
 					root_uri = reply_root_uri;
 				}
 			}
@@ -155,17 +153,19 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 											<p class="ThreadCut__headerText">
 												{reply_state === ExternalReply.SAME_USER
 													? `This post has been deleted`
-													: `The post below is a reply to another user`}
+													: reply_state === ExternalReply.GONE
+														? `The post below is a reply to a post that's no longer available`
+														: `The post below is a reply to another user`}
 											</p>
 
 											<div class="ThreadCut__actions">
-												{reply_state !== ExternalReply.SAME_USER ? (
+												{reply_state === ExternalReply.YES ? (
 													<a href={get_bsky_app_url(top_uri)} target="_blank" class="Link">
 														view in bsky.app
 													</a>
 												) : null}
 
-												{reply_state !== ExternalReply.SAME_USER && root_uri ? (
+												{reply_state === ExternalReply.YES && root_uri ? (
 													<span aria-hidden="true" class="ThreadCut__actionSeparator">
 														|
 													</span>
@@ -183,20 +183,43 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 							</div>
 						) : null}
 
-						{repeat(ancestors, ([parent_uri, parent_post]) => (
-							<FeedPost
-								uri={parent_uri}
-								post={parent_post}
-								always_show_replies={false}
-								has_prev={true}
-								has_next={true}
-							/>
-						))}
+						{repeat(ancestors, ([parent_uri, parent_post]) => {
+							const node = (
+								<FeedPost
+									uri={parent_uri}
+									post={parent_post}
+									always_show_replies={false}
+									has_prev={true}
+									has_next={true}
+								/>
+							);
+
+							if (!is_outsider(get_post_archive(parent_uri) as ContextData)) {
+								return node;
+							}
+
+							return (
+								<>
+									<div class="Outside">{node}</div>
+									<div class="ThreadCut OutsideHidden">
+										<div class="ThreadCut__aside">
+											<div class="ThreadCut__line"></div>
+										</div>
+										<div class="ThreadCut__main">
+											<p class="ThreadCut__headerText">Post by another user</p>
+											<a href={get_bsky_app_url(parent_uri)} target="_blank" class="Link">
+												view in bsky.app
+											</a>
+										</div>
+									</div>
+								</>
+							);
+						})}
 					</div>
 				</details>
 			) : null}
 
-			<PermalinkPost post={post} archive={archive} />
+			<PermalinkPost uri={uri} post={post} archive={archive} />
 
 			{uri_quotes.length > 0 ? (
 				<div class="ThreadPage__quoteContainer">

@@ -1,6 +1,6 @@
 import './styles/tailwind.css';
 
-import './controllers/add-reposts-form.ts';
+import './controllers/add-extras-form.ts';
 import './controllers/export-data-form.ts';
 
 const fieldset = document.getElementById('fieldset') as HTMLFieldSetElement;

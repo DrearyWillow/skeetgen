@@ -6,6 +6,8 @@ import { assert } from './misc.ts';
 
 const decoder = new TextDecoder();
 
+export type Repo = Awaited<ReturnType<typeof open_repo>>;
+
 export interface RepoEntry {
 	collection: string;
 	rkey: string;

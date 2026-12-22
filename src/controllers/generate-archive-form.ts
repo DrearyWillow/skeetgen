@@ -16,7 +16,7 @@ import type {
 import { target } from '../utils/controller.ts';
 import { create_iterable_reader, iterate_stream } from '../utils/misc.ts';
 import { open_repo } from '../utils/repo.ts';
-import type { SavedReposts } from '../utils/reposts.ts';
+import type { SavedExtras } from '../utils/extras.ts';
 import { untar, write_tar_entry } from '../utils/tar.ts';
 
 import {
@@ -26,7 +26,7 @@ import {
 	type ContextData,
 	type RenderPageOptions,
 } from '../templates/context.ts';
-import { create_outsiders, create_repost_slices } from '../templates/utils/reposts.ts';
+import { create_outsiders, create_repost_slices } from '../templates/utils/outsiders.ts';
 import { chunked } from '../templates/utils/misc.ts';
 import { create_posts_graph } from '../templates/utils/posts.ts';
 import {
@@ -167,7 +167,7 @@ class GenerateArchiveForm extends HTMLElement {
 		let count = 0;
 
 		// The same file can come up more than once, in several exports of an account
-		// or if more than one person reposted it.
+		// or if several accounts have saved the same post.
 		const copied = new Set<string>();
 
 		for (const [did, archive] of ctx.archives) {
@@ -178,11 +178,11 @@ class GenerateArchiveForm extends HTMLElement {
 				for await (const entry of untar(reader)) {
 					signal.throwIfAborted();
 
-					// Files from reposts are already grouped by who they belong to
+					// Files from other people are already grouped by who they belong to
 					const filename = entry.name.startsWith('blobs/')
 						? entry.name.replace('blobs/', `blobs/${sanitize_did(did)}/`)
-						: entry.name.startsWith('repost_blobs/')
-							? entry.name.replace('repost_blobs/', 'blobs/')
+						: entry.name.startsWith('extra_blobs/')
+							? entry.name.replace('extra_blobs/', 'blobs/')
 							: undefined;
 
 					if (filename !== undefined && !copied.has(filename)) {
@@ -285,7 +285,7 @@ class GenerateArchiveForm extends HTMLElement {
 			const posts = new Map<string, AppBskyFeedPost.Record>();
 			const reposts = new Map<string, AppBskyFeedRepost.Record>();
 			const threadgates = new Map<string, AppBskyFeedThreadgate.Record>();
-			let saved_reposts: SavedReposts | undefined;
+			let saved_extras: SavedExtras | undefined;
 			let car_buf: Uint8Array | undefined;
 			let did_buf: Uint8Array | undefined;
 			let rev: string;
@@ -306,11 +306,11 @@ class GenerateArchiveForm extends HTMLElement {
 						await entry.read(did_buf);
 					}
 
-					if (entry.name === 'reposts.json') {
+					if (entry.name === 'extras.json') {
 						const buf = new Uint8Array(entry.size);
 						await entry.read(buf);
 
-						saved_reposts = JSON.parse(decoder.decode(buf)) as SavedReposts;
+						saved_extras = JSON.parse(decoder.decode(buf)) as SavedExtras;
 					}
 
 					// Everything else comes before the media files, there's no need to
@@ -404,8 +404,8 @@ class GenerateArchiveForm extends HTMLElement {
 
 				existing.archives.push(archive);
 
-				if (saved_reposts !== undefined) {
-					existing.saved_reposts.push(saved_reposts);
+				if (saved_extras !== undefined) {
+					existing.saved_extras.push(saved_extras);
 				}
 			} else {
 				ctx.set(did.id as At.DID, {
@@ -419,7 +419,7 @@ class GenerateArchiveForm extends HTMLElement {
 						profile: profile,
 					},
 					archives: [archive],
-					saved_reposts: saved_reposts !== undefined ? [saved_reposts] : [],
+					saved_extras: saved_extras !== undefined ? [saved_extras] : [],
 					rev: rev,
 					profile: basic_profile,
 				});
@@ -476,6 +476,13 @@ class GenerateArchiveForm extends HTMLElement {
 				data: await get_asset('archive_assets/page-input.js', signal),
 			}),
 		);
+
+		await writable.write(
+			write_tar_entry({
+				filename: 'assets/outside-toggle.js',
+				data: await get_asset('archive_assets/outside-toggle.js', signal),
+			}),
+		);
 	}
 
 	async render_other_pages(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
@@ -492,7 +499,7 @@ class GenerateArchiveForm extends HTMLElement {
 	) {
 		signal.throwIfAborted();
 
-		for (const [did, archive] of ctx.archives) {
+		for (const [did, archive] of [...ctx.archives, ...ctx.outsiders]) {
 			const sanitized_did = sanitize_did(did);
 
 			for (const [rkey, post] of archive.records.posts) {
@@ -546,10 +553,11 @@ class GenerateArchiveForm extends HTMLElement {
 
 		try {
 			// set up context for rendering pages
+			const outsiders = create_outsiders(accounts);
 			const ctx: BaseContext = {
 				archives: accounts,
-				outsiders: create_outsiders(accounts),
-				...create_posts_graph(accounts),
+				outsiders: outsiders,
+				...create_posts_graph(accounts, outsiders),
 			};
 
 			// render individual threads (separate)

@@ -1,6 +1,6 @@
 import type { At } from '@mary/bluesky-client/lexicons';
 
-import { get_page_context, type ContextData } from '../context.ts';
+import { get_page_context, is_outsider, type ContextData } from '../context.ts';
 import { get_dirname, join_path, relative_path } from './path.ts';
 
 export function get_record_key(uri: At.Uri) {
@@ -90,6 +90,13 @@ export function get_blob_url(cid: string, archive: ContextData) {
 
 export function get_post_url(uri: At.Uri) {
 	return get_relative_url(`/posts/${uri_to_postref(uri)}.html`);
+}
+
+/** We don't have profiles for outsiders */
+export function get_author_url(archive: ContextData) {
+	const did = archive.profile.did;
+
+	return is_outsider(archive) ? `https://bsky.app/profile/${did}` : get_profile_url(did);
 }
 
 export function get_profile_url(did: At.DID) {

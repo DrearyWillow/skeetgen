@@ -1,0 +1,20 @@
+/** Posts from other people can be hidden, `OutsideHidden` is what's shown in their place */
+:root.is-outside-hidden .Outside {
+	@apply hidden;
+}
+:root:not(.is-outside-hidden) .OutsideHidden {
+	@apply hidden;
+}
+
+/** Don't leave lines leading to replies that were hidden */
+:root.is-outside-hidden .ReplyTree:not(:has(~ .ReplyTree:not(.Outside))) > .ReplyTree__hasSiblingLine {
+	@apply hidden;
+}
+:root.is-outside-hidden
+	.ReplyTree:has(> .ReplyTree__children):not(
+		:has(> .ReplyTree__children .ReplyTree:not(.Outside), > .ReplyTree__children .ReplyTree__hasMore)
+	)
+	> .ReplyPost
+	.ReplyPost__hasChildrenLine {
+	@apply hidden;
+}

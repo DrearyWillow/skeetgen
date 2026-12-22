@@ -1,14 +1,7 @@
-import { get_page_context, get_post_archive, is_outsider } from '../context.ts';
+import { get_page_context, get_post_archive } from '../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 import { format_abs_date, format_abs_date_time } from '../intl/time.ts';
-import {
-	get_blob_url,
-	get_bsky_app_url,
-	get_post_url,
-	get_profile_url,
-	get_record_key,
-	get_repo_id,
-} from '../utils/url.ts';
+import { get_author_url, get_blob_url, get_post_url } from '../utils/url.ts';
 
 import Embed from './Embed.tsx';
 import RichTextRenderer from './RichTextRenderer.tsx';
@@ -30,20 +23,20 @@ export interface FeedPost {
 
 function FeedPost({ uri, post, reposted, always_show_replies, has_prev, has_next }: FeedPost) {
 	const ctx = get_page_context();
-	const archive = get_post_archive(get_repo_id(uri), get_record_key(uri)) as ContextData;
-	const did = archive.profile.did;
+	const archive = get_post_archive(uri) as ContextData;
+	const href = get_post_url(uri);
+	const profile_page_url = get_author_url(archive);
 
-	const from_outside = is_outsider(archive);
-	const href = from_outside ? get_bsky_app_url(uri) : get_post_url(uri);
-	const profile_page_url = from_outside ? `https://bsky.app/profile/${did}` : get_profile_url(did);
+	const entry = ctx.graph.get(uri);
+	const own_reply_count = entry?.descendants.length ?? 0;
+	const reply_count = own_reply_count + (entry?.outside_descendants.length ?? 0);
 
-	let reply_count = 0;
-	{
-		const entry = ctx.graph.get(uri);
-		if (entry !== undefined) {
-			reply_count = entry.descendants.length;
-		}
-	}
+	const render_replies = (count: number, class_name = '') =>
+		count > (always_show_replies ? 0 : 1) ? (
+			<a href={href} class={'Link FeedPost__replies' + class_name}>
+				{count} replies
+			</a>
+		) : null;
 
 	return (
 		<div class="FeedPost">
@@ -113,10 +106,13 @@ function FeedPost({ uri, post, reposted, always_show_replies, has_prev, has_next
 
 					{post.embed ? <Embed embed={post.embed} large={false} archive={archive} /> : null}
 
-					{reply_count > (always_show_replies ? 0 : 1) && (
-						<a href={href} class="Link FeedPost__replies">
-							{reply_count} replies
-						</a>
+					{reply_count !== own_reply_count ? (
+						<>
+							{render_replies(reply_count, ' Outside')}
+							{render_replies(own_reply_count, ' OutsideHidden')}
+						</>
+					) : (
+						render_replies(reply_count)
 					)}
 				</div>
 			</div>

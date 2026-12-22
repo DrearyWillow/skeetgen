@@ -1,20 +1,21 @@
 import { repeat } from '@intrnl/jsx-to-string';
 
-import type { AppBskyFeedPost } from '@mary/bluesky-client/lexicons';
+import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 import { format_abs_date_time } from '../intl/time.ts';
-import { get_blob_url, get_profile_url } from '../utils/url.ts';
+import { get_author_url, get_blob_url, get_bsky_app_url } from '../utils/url.ts';
 
 import Embed from './Embed.tsx';
 import RichTextRenderer from './RichTextRenderer.tsx';
-import type { ContextData } from '../context.ts';
+import { is_outsider, type ContextData } from '../context.ts';
 
 interface PermalinkPostProps {
+	uri: At.Uri;
 	post: AppBskyFeedPost.Record;
 	archive: ContextData;
 }
 
-function PermalinkPost({ post, archive }: PermalinkPostProps) {
-	const profile_page_url = get_profile_url(archive.profile.did);
+function PermalinkPost({ uri, post, archive }: PermalinkPostProps) {
+	const profile_page_url = get_author_url(archive);
 
 	return (
 		<div class="PermalinkPost">
@@ -64,6 +65,14 @@ function PermalinkPost({ post, archive }: PermalinkPostProps) {
 				<time datetime={post.createdAt} class="PermalinkPost__date">
 					{format_abs_date_time(post.createdAt)}
 				</time>
+				{is_outsider(archive) ? (
+					<>
+						{' · '}
+						<a href={get_bsky_app_url(uri)} target="_blank" class="Link">
+							view in bsky.app
+						</a>
+					</>
+				) : null}
 			</div>
 		</div>
 	);

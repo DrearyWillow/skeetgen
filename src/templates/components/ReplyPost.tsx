@@ -1,8 +1,8 @@
-import { get_page_context } from '../context.ts';
+import { get_post_archive } from '../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 
 import { format_abs_date, format_abs_date_time } from '../intl/time.ts';
-import { get_blob_url, get_post_url, get_profile_url, get_repo_id } from '../utils/url.ts';
+import { get_author_url, get_blob_url, get_post_url } from '../utils/url.ts';
 
 import Embed from './Embed.tsx';
 import RichTextRenderer from './RichTextRenderer.tsx';
@@ -16,10 +16,8 @@ export interface ReplyPostProps {
 }
 
 function ReplyPost({ uri, post, has_children, has_parent }: ReplyPostProps) {
-	const ctx = get_page_context();
-	const archive = ctx.archives.get(get_repo_id(uri)) as ContextData;
-
-	const profile_page_url = get_profile_url(archive.profile.did);
+	const archive = get_post_archive(uri) as ContextData;
+	const profile_page_url = get_author_url(archive);
 
 	return (
 		<div class="ReplyPost">

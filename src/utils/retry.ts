@@ -43,6 +43,7 @@ export async function with_retries<T>(
 
 			// Retry 2 times before failing entirely.
 			if (++fails < 3) {
+				await sleep(fails * 1_000);
 				continue;
 			}
 

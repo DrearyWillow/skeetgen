@@ -1,14 +1,8 @@
-import { get_post_archive, is_outsider } from '../../context.ts';
+import type { ContextData } from '../../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 
 import { format_abs_date } from '../../intl/time.ts';
-import {
-	get_blob_url,
-	get_bsky_app_url,
-	get_post_url,
-	get_record_key,
-	get_repo_id,
-} from '../../utils/url.ts';
+import { get_blob_url, get_post_url } from '../../utils/url.ts';
 
 import EmbedImage from './EmbedImage.tsx';
 import type { ExtendedEmbed } from '../../utils/embed.ts';
@@ -18,27 +12,24 @@ export interface EmbedPostProps {
 	uri: At.Uri;
 	record: AppBskyFeedPost.Record;
 	large: boolean;
+	archive: ContextData;
 }
 
-function EmbedPost({ uri, record, large }: EmbedPostProps) {
+function EmbedPost({ uri, record, large, archive }: EmbedPostProps) {
 	const text = record.text;
 	const images = get_post_images(record);
 	const video = get_post_video(record);
 
 	const show_large_media = (images !== undefined || video !== undefined) && (large || !text);
 
-	const did = get_repo_id(uri) as At.DID;
-	const archive = get_post_archive(did, get_record_key(uri));
-	const href = archive && is_outsider(archive) ? get_bsky_app_url(uri) : get_post_url(uri);
-
 	return (
 		<div class="EmbedPost Interactive">
 			{/* The link is laid over the card rather than wrapping it, so that videos and alt text buttons inside can sit above it and stay clickable. */}
-			<a href={href} aria-label="View quoted post" class="EmbedPost__link"></a>
+			<a href={get_post_url(uri)} aria-label="View quoted post" class="EmbedPost__link"></a>
 
 			<div class="EmbedPost__header">
 				<div class="EmbedPost__avatarContainer">
-					{archive?.profile.avatar ? (
+					{archive.profile.avatar ? (
 						<img
 							loading="lazy"
 							src={get_blob_url(archive.profile.avatar, archive)}
@@ -48,12 +39,12 @@ function EmbedPost({ uri, record, large }: EmbedPostProps) {
 				</div>
 
 				<span class="EmbedPost__nameContainer">
-					{archive?.profile.displayName ? (
+					{archive.profile.displayName ? (
 						<bdi class="EmbedPost__displayNameContainer">
 							<span class="EmbedPost__displayName">{archive.profile.displayName}</span>
 						</bdi>
 					) : (
-						<span class="EmbedPost__handle">@{archive?.profile.handle}</span>
+						<span class="EmbedPost__handle">@{archive.profile.handle}</span>
 					)}
 				</span>
 
@@ -66,7 +57,7 @@ function EmbedPost({ uri, record, large }: EmbedPostProps) {
 
 			{text ? (
 				<div class="EmbedPost__body">
-					{images && !large && archive ? (
+					{images && !large ? (
 						<div class="EmbedPost__imageAside">
 							<EmbedImage
 								images={images}
@@ -75,7 +66,7 @@ function EmbedPost({ uri, record, large }: EmbedPostProps) {
 								archive={archive}
 							/>
 						</div>
-					) : video && !large && archive ? (
+					) : video && !large ? (
 						<div class="EmbedPost__videoAside">
 							<EmbedVideo video={video} is_bordered={true} archive={archive} />
 						</div>
@@ -85,12 +76,12 @@ function EmbedPost({ uri, record, large }: EmbedPostProps) {
 				</div>
 			) : null}
 
-			{images && show_large_media && archive ? (
+			{images && show_large_media ? (
 				<>
 					{text ? <div class="EmbedPost__divider"></div> : null}
 					<EmbedImage images={images} is_bordered={false} allow_standalone_ratio={false} archive={archive} />
 				</>
-			) : video && show_large_media && archive ? (
+			) : video && show_large_media ? (
 				<>
 					{text ? <div class="EmbedPost__divider"></div> : null}
 					<EmbedVideo video={video} is_bordered={false} archive={archive} />

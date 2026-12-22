@@ -3,26 +3,26 @@ import { showSaveFilePicker, type FileSystemFileHandle } from 'native-file-syste
 import type { DidDocument } from '@mary/bluesky-client';
 import type { At } from '@mary/bluesky-client/lexicons';
 
-import { APPVIEW_URL } from '../utils/constants.ts';
 import { target } from '../utils/controller.ts';
+import {
+	download_extras_media,
+	fetch_extras,
+	get_extras_media,
+	get_extras_media_path,
+	get_picked_extras,
+	merge_extras,
+	type ExtraType,
+	type SavedExtras,
+} from '../utils/extras.ts';
 import { Logger } from '../utils/logger.tsx';
 import { create_iterable_reader, iterate_stream } from '../utils/misc.ts';
 import { open_repo } from '../utils/repo.ts';
-import {
-	download_reposts_media,
-	fetch_reposts,
-	get_outside_post,
-	get_reposts_media,
-	get_reposts_media_path,
-	merge_reposts,
-	type SavedReposts,
-} from '../utils/reposts.ts';
 import { untar, write_tar_entry } from '../utils/tar.ts';
 
 const decoder = new TextDecoder();
 
-/** Adds reposts to an existing export, for accounts that can't be exported anymore. */
-class AddRepostsForm extends HTMLElement {
+/** Adds posts from other people to an existing export, for accounts that can't be exported anymore. */
+class AddExtrasForm extends HTMLElement {
 	private form = target<HTMLFormElement>(this, 'form');
 	private logger = target<HTMLDivElement>(this, 'logger');
 
@@ -44,15 +44,21 @@ class AddRepostsForm extends HTMLElement {
 
 			const data = new FormData($form);
 			const file = data.get('archive') as File;
-			const with_media = !!data.get('with_media');
+			const extra_types = get_picked_extras(data);
+			const with_extra_media = !!data.get('with_extra_media');
 
 			const signal = controller.signal;
 			const logger = new Logger(this.logger.get()!, signal);
 
+			if (extra_types.length === 0) {
+				logger.warn(`Pick something to add first`);
+				return;
+			}
+
 			let fd: FileSystemFileHandle;
 			try {
 				fd = await showSaveFilePicker({
-					suggestedName: `${file.name.replace(/\.tar$/, '')}-reposts.tar`,
+					suggestedName: `${file.name.replace(/\.tar$/, '')}-extras.tar`,
 
 					// @ts-expect-error - not sure why the polyfill isn't typed correctly.
 					id: 'bluesky-export',
@@ -77,7 +83,7 @@ class AddRepostsForm extends HTMLElement {
 			window.addEventListener('beforeunload', this.handle_before_unload);
 
 			try {
-				await this.add_reposts(signal, logger, fd, file, with_media);
+				await this.add_extras(signal, logger, fd, file, extra_types, with_extra_media);
 			} catch (err) {
 				if (signal.aborted) {
 					return;
@@ -91,17 +97,18 @@ class AddRepostsForm extends HTMLElement {
 		});
 	}
 
-	async add_reposts(
+	async add_extras(
 		signal: AbortSignal,
 		logger: Logger,
 		fd: FileSystemFileHandle,
 		file: File,
-		with_media: boolean,
+		extra_types: ExtraType[],
+		with_extra_media: boolean,
 	) {
 		// 1. Read what's in there already
 		let did_buf: Uint8Array | undefined;
 		let car_buf: Uint8Array | undefined;
-		let existing: SavedReposts | undefined;
+		let existing: SavedExtras | undefined;
 		const files = new Set<string>();
 
 		{
@@ -111,7 +118,7 @@ class AddRepostsForm extends HTMLElement {
 				signal.throwIfAborted();
 				files.add(entry.name);
 
-				if (entry.name === 'did.json' || entry.name === 'repo.car' || entry.name === 'reposts.json') {
+				if (entry.name === 'did.json' || entry.name === 'repo.car' || entry.name === 'extras.json') {
 					const buf = new Uint8Array(entry.size);
 					await entry.read(buf);
 
@@ -120,7 +127,7 @@ class AddRepostsForm extends HTMLElement {
 					} else if (entry.name === 'repo.car') {
 						car_buf = buf;
 					} else {
-						existing = JSON.parse(decoder.decode(buf)) as SavedReposts;
+						existing = JSON.parse(decoder.decode(buf)) as SavedExtras;
 					}
 				}
 			}
@@ -132,24 +139,8 @@ class AddRepostsForm extends HTMLElement {
 
 		// 2. Get the posts
 		const did = (JSON.parse(decoder.decode(did_buf)) as DidDocument).id as At.DID;
-		const uris = new Set<At.Uri>();
-
-		for (const { collection, read } of (await open_repo(car_buf)).entries()) {
-			const uri = collection === 'app.bsky.feed.repost' ? get_outside_post(read(), did) : undefined;
-
-			if (uri !== undefined) {
-				uris.add(uri);
-			}
-		}
-
-		if (uris.size === 0) {
-			throw new Error(`There are no reposts in this export`);
-		}
-
-		logger.log(`Found ${uris.size} reposts`);
-
-		const fetched = await fetch_reposts(APPVIEW_URL, Array.from(uris), signal, logger);
-		const reposts = merge_reposts(existing, fetched);
+		const fetched = await fetch_extras(did, await open_repo(car_buf), extra_types, signal, logger);
+		const extras = merge_extras(existing, fetched);
 
 		// 3. Write everything back out
 		const writable = await fd.createWritable({ keepExistingData: false });
@@ -157,7 +148,7 @@ class AddRepostsForm extends HTMLElement {
 		try {
 			await writable.write(write_tar_entry({ filename: 'did.json', data: did_buf }));
 			await writable.write(write_tar_entry({ filename: 'repo.car', data: car_buf }));
-			await writable.write(write_tar_entry({ filename: 'reposts.json', data: JSON.stringify(reposts) }));
+			await writable.write(write_tar_entry({ filename: 'extras.json', data: JSON.stringify(extras) }));
 
 			{
 				using _progress = logger.progress(`Copying the rest of the export`);
@@ -165,7 +156,7 @@ class AddRepostsForm extends HTMLElement {
 				for await (const entry of untar(create_iterable_reader(iterate_stream(file.stream())))) {
 					signal.throwIfAborted();
 
-					if (entry.name === 'did.json' || entry.name === 'repo.car' || entry.name === 'reposts.json') {
+					if (entry.name === 'did.json' || entry.name === 'repo.car' || entry.name === 'extras.json') {
 						continue;
 					}
 
@@ -178,13 +169,13 @@ class AddRepostsForm extends HTMLElement {
 				}
 			}
 
-			if (with_media) {
-				const refs = get_reposts_media(reposts).filter((ref) => !files.has(get_reposts_media_path(ref)));
+			const refs = get_extras_media(extras, with_extra_media).filter(
+				(ref) => !files.has(get_extras_media_path(ref)),
+			);
 
-				await download_reposts_media(refs, signal, logger, async (ref, data) => {
-					await writable.write(write_tar_entry({ filename: get_reposts_media_path(ref), data: data }));
-				});
-			}
+			await download_extras_media(refs, signal, logger, async (ref, data) => {
+				await writable.write(write_tar_entry({ filename: get_extras_media_path(ref), data: data }));
+			});
 
 			logger.log(`Finishing up`);
 			await writable.close();
@@ -195,8 +186,8 @@ class AddRepostsForm extends HTMLElement {
 			throw err;
 		}
 
-		logger.log(`Reposts added`);
+		logger.log(`Posts added`);
 	}
 }
 
-customElements.define('add-reposts-form', AddRepostsForm);
+customElements.define('add-extras-form', AddExtrasForm);

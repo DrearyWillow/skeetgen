@@ -70,6 +70,7 @@
 								/>
 								<span class="peer-disabled:opacity-50">Include media files like images</span>
 							</label>
+							<p class="mt-2 font-semibold">Posts from other people</p>
 							<label class="flex items-center gap-3">
 								<input
 									type="checkbox"
@@ -77,8 +78,43 @@
 									checked
 									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
 								/>
-								<span class="peer-disabled:opacity-50">Include posts they've reposted</span>
+								<span class="peer-disabled:opacity-50">Posts they've reposted</span>
 							</label>
+							<label class="flex items-center gap-3">
+								<input
+									type="checkbox"
+									name="with_context"
+									checked
+									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
+								/>
+								<span class="peer-disabled:opacity-50">Posts they've replied to or quoted</span>
+							</label>
+							<label class="flex items-center gap-3">
+								<input
+									type="checkbox"
+									name="with_replies"
+									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
+								/>
+								<span class="peer-disabled:opacity-50">Replies to them, this can take a few minutes</span>
+							</label>
+							<label class="flex items-center gap-3">
+								<input
+									type="checkbox"
+									name="with_extra_media"
+									checked
+									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
+								/>
+								<span class="peer-disabled:opacity-50">Media files in these posts</span>
+							</label>
+							<p class="text-neutral-400">
+								Replies are looked up through
+								<a
+									href="https://constellation.microcosm.blue"
+									target="_blank"
+									class="text-blue-400 hover:underline"
+									>Constellation</a
+								>, which only knows about posts since January 2025.
+							</p>
 						</div>
 
 						<div class="flex items-center gap-2">
@@ -104,23 +140,61 @@
 					</form>
 				</export-data-form>
 
-				<add-reposts-form class="border-t border-neutral-700">
-					<form class="p-4" data-target="add-reposts-form.form">
+				<add-extras-form class="border-t border-neutral-700">
+					<form class="p-4" data-target="add-extras-form.form">
 						<h2 class="font-semibold">Already have an export?</h2>
 						<p class="mb-4 text-neutral-400">
-							Reposts can be added to it, even if the account is gone. This saves a new file, the original is
-							left as it is.
+							Posts from other people can be added to it, even if the account is gone. This saves a new file,
+							the original is left as it is.
 						</p>
 
-						<label class="mb-4 flex items-center gap-3">
-							<input
-								type="checkbox"
-								name="with_media"
-								checked
-								class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
-							/>
-							<span>Include media files like images</span>
-						</label>
+						<div class="mb-4 flex flex-col gap-2">
+							<p class="mt-2 font-semibold">Posts from other people</p>
+							<label class="flex items-center gap-3">
+								<input
+									type="checkbox"
+									name="with_reposts"
+									checked
+									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
+								/>
+								<span class="peer-disabled:opacity-50">Posts they've reposted</span>
+							</label>
+							<label class="flex items-center gap-3">
+								<input
+									type="checkbox"
+									name="with_context"
+									checked
+									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
+								/>
+								<span class="peer-disabled:opacity-50">Posts they've replied to or quoted</span>
+							</label>
+							<label class="flex items-center gap-3">
+								<input
+									type="checkbox"
+									name="with_replies"
+									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
+								/>
+								<span class="peer-disabled:opacity-50">Replies to them, this can take a few minutes</span>
+							</label>
+							<label class="flex items-center gap-3">
+								<input
+									type="checkbox"
+									name="with_extra_media"
+									checked
+									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
+								/>
+								<span class="peer-disabled:opacity-50">Media files in these posts</span>
+							</label>
+							<p class="text-neutral-400">
+								Replies are looked up through
+								<a
+									href="https://constellation.microcosm.blue"
+									target="_blank"
+									class="text-blue-400 hover:underline"
+									>Constellation</a
+								>, which only knows about posts since January 2025.
+							</p>
+						</div>
 
 						<div class="flex flex-wrap items-center gap-2">
 							<input
@@ -136,13 +210,13 @@
 								type="submit"
 								class="rounded bg-blue-900 px-3 py-2 outline-none ring-blue-700 ring-offset-2 ring-offset-neutral-900 hover:bg-blue-700 focus:ring-2 disabled:pointer-events-none disabled:opacity-50"
 							>
-								Add reposts
+								Add posts
 							</button>
 						</div>
 
-						<div class="mt-4 empty:hidden" data-target="add-reposts-form.logger"></div>
+						<div class="mt-4 empty:hidden" data-target="add-extras-form.logger"></div>
 					</form>
-				</add-reposts-form>
+				</add-extras-form>
 			</fieldset>
 		</div>
 	</body>

@@ -1,5 +1,6 @@
 import type { JSXNode } from '@intrnl/jsx-to-string';
 
+import { get_page_context } from '../context.ts';
 import { get_asset_url, get_relative_url } from '../utils/url.ts';
 
 export interface PageProps {
@@ -9,6 +10,10 @@ export interface PageProps {
 }
 
 function Page({ title, children, head }: PageProps) {
+	const has_thread_posts = Array.from(get_page_context().archives.values()).some((archive) =>
+		archive.saved_extras.some(({ types }) => types.includes('context') || types.includes('replies')),
+	);
+
 	return (
 		<html>
 			<head>
@@ -17,6 +22,7 @@ function Page({ title, children, head }: PageProps) {
 				<title>{title}</title>
 				<link rel="stylesheet" href={get_asset_url('style.css')} />
 				{head}
+				{has_thread_posts ? <script src={get_asset_url('outside-toggle.js')}></script> : null}
 			</head>
 			<body>
 				<div class="Root">
@@ -32,6 +38,11 @@ function Page({ title, children, head }: PageProps) {
 							<a href={get_relative_url('/search.html')} class="Link">
 								Search
 							</a>
+							{has_thread_posts ? (
+								<label id="outside-toggle" class="PageHeader__toggle" hidden>
+									<input type="checkbox" /> Other people's posts
+								</label>
+							) : null}
 						</div>
 						{children}
 					</div>

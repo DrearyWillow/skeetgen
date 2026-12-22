@@ -90,12 +90,30 @@ function render_record(record: EmbeddedRecord, large: boolean, embedder: Context
 	const archive = ctx.archives.get(did);
 
 	if (ns === 'app.bsky.feed.post') {
-		// Quotes by outsiders were saved along with them
-		const post_archive = is_outsider(embedder) ? get_post_archive(did, rkey) : archive;
-		const post = post_archive?.records.posts.get(rkey);
+		const post_archive = get_post_archive(uri);
 
-		if (post !== undefined) {
-			return <EmbedPost uri={uri} record={post} large={large} />;
+		if (post_archive !== undefined) {
+			const quote = (
+				<EmbedPost
+					uri={uri}
+					record={post_archive.records.posts.get(rkey)!}
+					large={large}
+					archive={post_archive}
+				/>
+			);
+
+			if (is_outsider(post_archive) && !is_outsider(embedder)) {
+				return (
+					<>
+						<div class="Outside">{quote}</div>
+						<div class="OutsideHidden">
+							<EmbedNotFound uri={uri} />
+						</div>
+					</>
+				);
+			}
+
+			return quote;
 		}
 
 		return <EmbedNotFound uri={uri} />;

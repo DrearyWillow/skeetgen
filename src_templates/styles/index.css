@@ -10,11 +10,12 @@
 @import './components/embeds/EmbedVideo.css';
 @import './components/Embed.css';
 @import './components/FeedPost.css';
+@import './components/Outside.css';
 @import './components/Pagination.css';
 @import './components/PermalinkPost.css';
 @import './components/ReplyPost.css';
 @import './components/ReplyTree.css';
-@import './components/MissingReply.css';
+@import './components/ReplyPlaceholder.css';
 
 @import './pages/AltTextOverlay.css';
 @import './pages/ProfilePage.css';

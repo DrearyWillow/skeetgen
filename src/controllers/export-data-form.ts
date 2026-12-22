@@ -9,16 +9,18 @@ import { Logger } from '../utils/logger.tsx';
 import { APPVIEW_URL } from '../utils/constants.ts';
 import { target } from '../utils/controller.ts';
 import { get_did_document } from '../utils/did.ts';
+import {
+	download_extras_media,
+	fetch_extras,
+	get_extras_media,
+	get_extras_media_path,
+	get_picked_extras,
+	type ExtraType,
+	type SavedExtras,
+} from '../utils/extras.ts';
 import { format_bytes } from '../utils/format-bytes.ts';
 import { any_signal, iterate_stream } from '../utils/misc.ts';
-import {
-	download_reposts_media,
-	fetch_reposts,
-	get_reposts_media,
-	get_reposts_media_path,
-	list_reposts,
-	type SavedReposts,
-} from '../utils/reposts.ts';
+import { open_repo } from '../utils/repo.ts';
 import { with_retries } from '../utils/retry.ts';
 import { write_tar_entry } from '../utils/tar.ts';
 
@@ -63,7 +65,8 @@ class ExportDataForm extends HTMLElement {
 				const data = new FormData($form);
 				const identifier = (data.get('identifier') as string).replace(/^@/, '');
 				const with_media = !!data.get('with_media');
-				const with_reposts = !!data.get('with_reposts');
+				const extra_types = get_picked_extras(data);
+				const with_extra_media = !!data.get('with_extra_media');
 
 				const signal = controller.signal;
 
@@ -98,7 +101,15 @@ class ExportDataForm extends HTMLElement {
 
 						window.addEventListener('beforeunload', this.handle_before_unload);
 
-						this.download_archive(signal, logger, fd, identifier, with_media, with_reposts).then(
+						this.download_archive(
+							signal,
+							logger,
+							fd,
+							identifier,
+							with_media,
+							extra_types,
+							with_extra_media,
+						).then(
 							() => {
 								window.removeEventListener('beforeunload', this.handle_before_unload);
 							},
@@ -134,7 +145,8 @@ class ExportDataForm extends HTMLElement {
 		fd: FileSystemFileHandle,
 		identifier: string,
 		with_media: boolean,
-		with_reposts: boolean,
+		extra_types: ExtraType[],
+		with_extra_media: boolean,
 	) {
 		logger.log(`Data export started`);
 
@@ -194,6 +206,7 @@ class ExportDataForm extends HTMLElement {
 			}
 
 			// Data repository
+			let repo: Uint8Array;
 			{
 				using progress = logger.progress(`Downloading repository`);
 
@@ -217,19 +230,19 @@ class ExportDataForm extends HTMLElement {
 					}
 				}
 
-				const bytes = new Uint8Array(size);
+				repo = new Uint8Array(size);
 				let offset = 0;
 
 				for (let i = 0, il = chunks.length; i < il; i++) {
 					const chunk = chunks[i];
 
-					bytes.set(chunk, offset);
+					repo.set(chunk, offset);
 					offset += chunk.length;
 				}
 
 				const entry = write_tar_entry({
 					filename: 'repo.car',
-					data: bytes,
+					data: repo,
 				});
 
 				logger.log(`Writing repository to archive (${format_bytes(size)})`);
@@ -238,32 +251,21 @@ class ExportDataForm extends HTMLElement {
 				signal.throwIfAborted();
 			}
 
-			// Reposts, these need to be written before any media so that the generator
-			// doesn't have to read through all of it to know if they're there.
-			let reposts: SavedReposts | undefined;
-			if (with_reposts) {
+			// Posts from other people, these need to be written before any media so that the
+			// generator doesn't have to read through all of it to know if they're there.
+			let extras: SavedExtras | undefined;
+			if (extra_types.length > 0) {
 				try {
-					const uris = await list_reposts(pds, did, signal, logger);
-
-					if (uris.length > 0) {
-						reposts = await fetch_reposts(APPVIEW_URL, uris, signal, logger);
-					} else {
-						logger.log(`No reposts to download`);
-					}
+					extras = await fetch_extras(did, await open_repo(repo), extra_types, signal, logger);
 				} catch (err) {
 					signal.throwIfAborted();
 
 					console.error(err);
-					logger.warn(`Failed to retrieve reposts, continuing without them`);
+					logger.warn(`Failed to retrieve posts from other people, continuing without them`);
 				}
 
-				if (reposts !== undefined) {
-					const entry = write_tar_entry({
-						filename: 'reposts.json',
-						data: JSON.stringify(reposts),
-					});
-
-					await writable.write(entry);
+				if (extras !== undefined) {
+					await writable.write(write_tar_entry({ filename: 'extras.json', data: JSON.stringify(extras) }));
 				}
 			}
 
@@ -351,17 +353,12 @@ class ExportDataForm extends HTMLElement {
 				}
 			}
 
-			// Media from reposts
-			if (with_media && reposts !== undefined) {
-				const refs = get_reposts_media(reposts);
+			// Media from other people
+			if (extras !== undefined) {
+				const refs = get_extras_media(extras, with_extra_media);
 
-				await download_reposts_media(refs, signal, logger, async (ref, data) => {
-					const entry = write_tar_entry({
-						filename: get_reposts_media_path(ref),
-						data: data,
-					});
-
-					await writable.write(entry);
+				await download_extras_media(refs, signal, logger, async (ref, data) => {
+					await writable.write(write_tar_entry({ filename: get_extras_media_path(ref), data: data }));
 				});
 			}
 

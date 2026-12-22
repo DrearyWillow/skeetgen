@@ -1,7 +1,7 @@
-.MissingReply__avatar {
+.ReplyPlaceholder__avatar {
 	@apply h-[20px] w-[20px] rounded-full border-2 border-dashed;
 }
 
-.MissingReply__text {
+.ReplyPlaceholder__text {
 	@apply text-neutral-400/100;
 }

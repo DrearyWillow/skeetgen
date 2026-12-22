@@ -17,7 +17,8 @@
 				"gen:archive_css",
 				"gen:archive_search_js",
 				"gen:archive_alt_text_js",
-				"gen:archive_page_input_js"
+				"gen:archive_page_input_js",
+				"gen:archive_outside_toggle_js"
 			]
 		},
 		"gen:archive_css": {
@@ -56,6 +57,15 @@
 			],
 			"output": [
 				"public/archive_assets/page-input.js"
+			]
+		},
+		"gen:archive_outside_toggle_js": {
+			"command": "esbuild src_templates/scripts/outside-toggle.js --bundle --format=iife --outfile=public/archive_assets/outside-toggle.js --minify-syntax --minify-whitespace",
+			"files": [
+				"src_templates/scripts/outside-toggle.js"
+			],
+			"output": [
+				"public/archive_assets/outside-toggle.js"
 			]
 		}
 	},
