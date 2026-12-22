@@ -9,6 +9,7 @@ import { Logger } from '../utils/logger.tsx';
 import { target } from '../utils/controller.ts';
 import { format_bytes } from '../utils/format-bytes.ts';
 import { iterate_stream } from '../utils/misc.ts';
+import { with_retries } from '../utils/retry.ts';
 import { write_tar_entry } from '../utils/tar.ts';
 
 type DID = `did:${string}`;
@@ -304,57 +305,32 @@ class ExportDataForm extends HTMLElement {
 						cids,
 						async (cid) => {
 							let response: XRPCResponse<unknown>;
-							let fails = 0;
 
-							while (true) {
-								try {
-									response = await rpc.get('com.atproto.sync.getBlob', {
+							try {
+								response = await with_retries(signal, logger, () =>
+									rpc.get('com.atproto.sync.getBlob', {
 										signal: signal,
 										params: {
 											did: did,
 											cid: cid,
 										},
-									});
-								} catch (err) {
-									if (signal.aborted) {
-										return;
-									}
-
-									if (err instanceof XRPCError) {
-										// we got ratelimited, let's cool down
-										if (err.status === ResponseType.RateLimitExceeded) {
-											const rl_reset = err.headers?.['ratelimit-reset'];
-
-											if (rl_reset !== undefined) {
-												logger.warn(`Ratelimit exceeded, waiting`);
-
-												// `ratelimit-reset` is in unix
-												const reset_date = +rl_reset * 1_000;
-												const now = Date.now();
-
-												// add one second just to be sure
-												const delta = reset_date - now + 1_000;
-
-												await sleep(delta);
-												continue;
-											}
-										} else if (err.status === ResponseType.InvalidRequest) {
-											if (err.message === 'Blob not found') {
-												logger.warn(`Tried to download nonexistent blob\n${cid}`);
-												return;
-											}
-										}
-									}
-
-									// Retry 2 times before failing entirely.
-									if (++fails < 3) {
-										continue;
-									}
-
-									throw err;
+									}),
+								);
+							} catch (err) {
+								if (signal.aborted) {
+									return;
 								}
 
-								break;
+								if (
+									err instanceof XRPCError &&
+									err.status === ResponseType.InvalidRequest &&
+									err.message === 'Blob not found'
+								) {
+									logger.warn(`Tried to download nonexistent blob\n${cid}`);
+									return;
+								}
+
+								throw err;
 							}
 
 							const segment = get_cid_segment(cid);
@@ -395,10 +371,6 @@ function get_cid_segment(cid: string) {
 
 	return `${cid.slice(0, split)}/${cid.slice(split)}`;
 	// return [cid.slice(0, split), cid.slice(8)] as const;
-}
-
-function sleep(ms: number) {
-	return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
 function any(...signals: AbortSignal[]): AbortSignal {

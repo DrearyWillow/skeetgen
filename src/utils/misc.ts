@@ -118,3 +118,7 @@ export function create_iterable_reader(iterable: AsyncIterable<Uint8Array>): Ite
 		},
 	};
 }
+
+export function sleep(ms: number) {
+	return new Promise<void>((resolve) => setTimeout(resolve, ms));
+}
