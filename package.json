@@ -33,6 +33,7 @@
 			"command": "esbuild src_templates/scripts/search.js --bundle --format=iife --outfile=public/archive_assets/search.js --minify-syntax --minify-whitespace",
 			"files": [
 				"src_templates/scripts/search.js",
+				"src_templates/scripts/search/**/*.js",
 				"src_templates/scripts/dependencies/**/*.js"
 			],
 			"output": [
@@ -59,7 +60,6 @@
 		}
 	},
 	"dependencies": {
-		"@akryum/flexsearch-es": "^0.7.32",
 		"@ipld/car": "^5.3.0",
 		"@ipld/dag-cbor": "^9.2.0",
 		"@mary/bluesky-client": "npm:@jsr/mary__bluesky-client@^0.5.17",

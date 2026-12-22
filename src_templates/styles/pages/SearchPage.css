@@ -16,6 +16,16 @@
 	@apply text-neutral-400/100;
 }
 
+.SearchPage__count {
+	@apply px-[16px] text-neutral-400/100;
+}
+.SearchPage__count:empty {
+	@apply hidden;
+}
+.SearchPage__more {
+	@apply w-full border-t p-[16px] font-medium;
+}
+
 .SearchItem {
 	@apply mx-[16px] py-[16px];
 }
@@ -35,6 +45,9 @@
 }
 .SearchItem__body {
 	@apply whitespace-pre-wrap break-words;
+}
+.SearchItem__alt {
+	@apply mt-[2px] line-clamp-3 whitespace-pre-wrap break-words text-neutral-400/100;
 }
 .SearchItem__accessory {
 	@apply mt-[2px];
