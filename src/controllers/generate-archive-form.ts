@@ -13,12 +13,9 @@ import type {
 	At,
 } from '@mary/bluesky-client/lexicons';
 
-import { CarBlockIterator } from '@ipld/car';
-import { decode as decode_cbor } from '@ipld/dag-cbor';
-import { CID } from 'multiformats/cid';
-
 import { target } from '../utils/controller.ts';
-import { assert, create_iterable_reader, iterate_stream } from '../utils/misc.ts';
+import { create_iterable_reader, iterate_stream } from '../utils/misc.ts';
+import { open_repo } from '../utils/repo.ts';
 import type { SavedReposts } from '../utils/reposts.ts';
 import { untar, write_tar_entry } from '../utils/tar.ts';
 
@@ -344,44 +341,29 @@ class GenerateArchiveForm extends HTMLElement {
 
 			// Read the car file
 			{
-				const car = await CarBlockIterator.fromBytes(car_buf);
-
-				const roots = await car.getRoots();
-				assert(roots.length === 1, `expected 1 root commit`);
-
-				const root_cid = roots[0];
-				const blockmap: BlockMap = new Map();
-
-				for await (const { cid, bytes } of car) {
-					// await verify_cid_for_bytes(cid, bytes);
-					blockmap.set(cid.toString(), bytes);
-				}
+				const repo = await open_repo(car_buf);
 
 				signal.throwIfAborted();
+				rev = repo.rev;
 
-				const commit = read_obj(blockmap, root_cid) as Commit;
-				rev = commit.rev;
-
-				for (const { key, cid } of walk_entries(blockmap, commit.data)) {
-					const [collection, rkey] = key.split('/');
-
+				for (const { collection, rkey, read } of repo.entries()) {
 					if (collection === 'app.bsky.feed.post') {
-						const record = read_obj(blockmap, cid) as AppBskyFeedPost.Record;
+						const record = read() as AppBskyFeedPost.Record;
 						posts.set(rkey, record);
 					} else if (collection === 'app.bsky.feed.repost') {
-						const record = read_obj(blockmap, cid) as AppBskyFeedRepost.Record;
+						const record = read() as AppBskyFeedRepost.Record;
 						reposts.set(rkey, record);
 					} else if (collection === 'app.bsky.actor.profile') {
-						const record = read_obj(blockmap, cid) as AppBskyActorProfile.Record;
+						const record = read() as AppBskyActorProfile.Record;
 						profile = record;
 					} else if (collection === 'app.bsky.feed.generator') {
-						const record = read_obj(blockmap, cid) as AppBskyFeedGenerator.Record;
+						const record = read() as AppBskyFeedGenerator.Record;
 						feeds.set(rkey, record);
 					} else if (collection === 'app.bsky.graph.list') {
-						const record = read_obj(blockmap, cid) as AppBskyGraphList.Record;
+						const record = read() as AppBskyGraphList.Record;
 						lists.set(rkey, record);
 					} else if (collection === 'app.bsky.feed.threadgate') {
-						const record = read_obj(blockmap, cid) as AppBskyFeedThreadgate.Record;
+						const record = read() as AppBskyFeedThreadgate.Record;
 						threadgates.set(rkey, record);
 					}
 				}
@@ -657,82 +639,4 @@ function merge_records<T>(target: Map<string, T>, source: Map<string, T>, overwr
 			target.set(rkey, record);
 		}
 	}
-}
-
-type BlockMap = Map<string, Uint8Array>;
-
-interface Commit {
-	version: 3;
-	did: string;
-	data: CID;
-	rev: string;
-	prev: CID | null;
-	sig: Uint8Array;
-}
-
-interface TreeEntry {
-	/** count of bytes shared with previous TreeEntry in this Node (if any) */
-	p: number;
-	/** remainder of key for this TreeEntry, after "prefixlen" have been removed */
-	k: Uint8Array;
-	/** link to a sub-tree Node at a lower level which has keys sorting after this TreeEntry's key (to the "right"), but before the next TreeEntry's key in this Node (if any) */
-	v: CID;
-	/** next subtree (to the right of leaf) */
-	t: CID | null;
-}
-
-interface MstNode {
-	/** link to sub-tree Node on a lower level and with all keys sorting before keys at this node */
-	l: CID | null;
-	/** ordered list of TreeEntry objects */
-	e: TreeEntry[];
-}
-
-interface NodeEntry {
-	key: string;
-	cid: CID;
-}
-
-function* walk_entries(map: BlockMap, pointer: CID): Generator<NodeEntry> {
-	const data = read_obj(map, pointer) as MstNode;
-	const entries = data.e;
-
-	let last_key = '';
-
-	if (data.l !== null) {
-		yield* walk_entries(map, data.l);
-	}
-
-	for (let i = 0, il = entries.length; i < il; i++) {
-		const entry = entries[i];
-
-		const key_str = decoder.decode(entry.k);
-		const key = last_key.slice(0, entry.p) + key_str;
-
-		last_key = key;
-
-		yield { key: key, cid: entry.v };
-
-		if (entry.t !== null) {
-			yield* walk_entries(map, entry.t);
-		}
-	}
-}
-
-// async function verify_cid_for_bytes(cid: CID, bytes: Uint8Array) {
-// 	const digest = await mf_sha256.digest(bytes);
-// 	const expected = CID.createV1(cid.code, digest);
-
-// 	if (!cid.equals(expected)) {
-// 		throw new Error(`Invalid CID, expected ${expected} but got ${cid}`);
-// 	}
-// }
-
-function read_obj(map: Map<string, Uint8Array>, cid: CID) {
-	const bytes = map.get(cid.toString());
-	assert(bytes != null, `cid not found`);
-
-	const data = decode_cbor(bytes);
-
-	return data;
 }
