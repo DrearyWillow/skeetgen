@@ -48,9 +48,9 @@ export function write_tar_entry(entry: TarFileEntry): ArrayBuffer {
 	let prefix = '';
 
 	if (name.length > 100) {
-		let i = 0;
+		let i = -1;
 		while (name.length > 100) {
-			i = filename.indexOf('/', i);
+			i = filename.indexOf('/', i + 1);
 
 			if (i === -1) {
 				break;
