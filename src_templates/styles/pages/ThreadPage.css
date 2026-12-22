@@ -37,21 +37,11 @@
 	@apply relative w-[40px];
 }
 .ThreadCut__line {
-	@apply absolute bottom-[-14px] left-[19px] top-[12px] z-0 border-l-2 border-dashed;
+	@apply absolute bottom-[-14px] left-[19px] top-[2px] z-0 border-l-2 border-dashed;
 }
 
 .ThreadCut__main {
-	@apply min-w-0 grow;
-}
-.ThreadCut__headerText {
-	@apply font-medium text-neutral-400/100;
-}
-
-.ThreadCut__actions {
-	@apply flex items-center gap-[8px] text-neutral-400/100;
-}
-.ThreadCut__actionSeparator {
-	@apply select-none;
+	@apply min-w-0 grow text-neutral-400/100;
 }
 
 .ThreadPage__quoteInfo {

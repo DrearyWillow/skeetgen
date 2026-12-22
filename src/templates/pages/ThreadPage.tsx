@@ -18,6 +18,8 @@ import {
 
 import type { EmbeddedImage, EmbeddedRecord, EmbeddedVideo, ExtendedEmbed } from '../utils/embed.ts';
 
+import type { PostTuple } from '../utils/timeline.ts';
+
 import FeedPost from '../components/FeedPost.tsx';
 import MissingReply from '../components/MissingReply.tsx';
 import Page from '../components/Page.tsx';
@@ -27,14 +29,12 @@ import { format_long } from '../intl/number.ts';
 
 const MAX_ANCESTORS = 6;
 
-const enum ExternalReply {
-	// Top-most post isn't linking to a reply
-	NO,
-	// Top-most post is replying to own post, but it no longer exists.
-	SAME_USER,
-	// Top-most post is linking to another user.
-	YES,
-}
+type Ancestor =
+	| { type: 'post'; uri: At.Uri; post: AppBskyFeedPost.Record }
+	// We don't have this post
+	| { type: 'missing'; uri: At.Uri }
+	// There's more in-between, but we're not showing all of it
+	| { type: 'more'; uri: At.Uri };
 
 export interface ThreadPageProps {
 	uri: At.Uri;
@@ -48,79 +48,14 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 	const uri_quotes = quotes.get(uri) || [];
 	const uri_gaps = [...(gaps.get(uri) || [])];
 
-	let top_uri = uri;
-	let top_post = post;
+	const ancestors = get_ancestors(post);
+	const children: PostTuple[] = [];
 
-	let ancestors: [uri: At.Uri, post: AppBskyFeedPost.Record][] = [];
-	let children: [uri: At.Uri, post: AppBskyFeedPost.Record][] = [];
+	for (const child_uri of graph.get(uri)?.descendants ?? []) {
+		const child_post = posts.get(child_uri);
 
-	let reply_state = ExternalReply.NO;
-	let root_uri: At.Uri | undefined;
-	let is_ancestor_overflowing = false;
-
-	{
-		const entry = graph.get(uri);
-		if (entry !== undefined) {
-			// Collect children replies to this post
-			// const posts = archive.records.posts
-			{
-				const descendants = entry.descendants;
-
-				for (let i = 0, ilen = descendants.length; i < ilen; i++) {
-					const child_uri = descendants[i];
-					const child_post = posts.get(child_uri);
-
-					if (child_post !== undefined) {
-						children.push([child_uri, child_post]);
-					}
-				}
-			}
-
-			// Collect parent replies to this post
-			{
-				let parent_uri: string | null | undefined = entry.ancestor;
-				let count = 0;
-
-				while (parent_uri != null && !is_ancestor_overflowing) {
-					const parent_post = posts.get(parent_uri);
-					if (parent_post === undefined) {
-						break;
-					}
-
-					top_uri = parent_uri;
-					top_post = parent_post;
-					is_ancestor_overflowing = ++count >= MAX_ANCESTORS;
-
-					ancestors.unshift([parent_uri, parent_post]);
-
-					const parent_entry = graph.get(parent_uri);
-					parent_uri = parent_entry?.ancestor;
-				}
-			}
-		}
-	}
-
-	// Check if the top-most post contains a reply
-	{
-		const reply = top_post.reply;
-
-		if (reply !== undefined) {
-			{
-				const parent_uri = reply.parent.uri;
-				if (!is_ancestor_overflowing) top_uri = parent_uri;
-				const repo = get_repo_id(parent_uri);
-
-				reply_state = archives.has(repo) ? ExternalReply.SAME_USER : ExternalReply.YES;
-			}
-
-			{
-				const reply_root_uri = reply.root.uri;
-				const repo = get_repo_id(reply_root_uri);
-
-				if (archives.has(repo) && posts.has(reply_root_uri)) {
-					root_uri = reply_root_uri;
-				}
-			}
+		if (child_post !== undefined) {
+			children.push([child_uri, child_post]);
 		}
 	}
 
@@ -129,8 +64,8 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 			title={`${archive.profile.displayName || `@${archive.profile.handle}`}: "${post.text}"`}
 			head={get_embed_head(archive, post)}
 		>
-			{ancestors.length > 0 || reply_state !== ExternalReply.NO ? (
-				<details class="ThreadAncestors">
+			{ancestors.length > 0 ? (
+				<details class="ThreadAncestors" open>
 					<summary class="Interactive ThreadAncestors__header">
 						<svg class="ThreadAncestors__accordionIcon" viewBox="0 0 24 24">
 							<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
@@ -139,60 +74,7 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 						<span class="ThreadAncestors__accordionText">Show parent replies</span>
 					</summary>
 
-					<div class="ThreadAncestors__list">
-						{is_ancestor_overflowing || reply_state !== ExternalReply.NO ? (
-							<div class="ThreadCut">
-								<div class="ThreadCut__aside">
-									<div class="ThreadCut__line"></div>
-								</div>
-								<div class="ThreadCut__main">
-									{is_ancestor_overflowing ? (
-										<a href={get_post_url(top_uri)} class="Link">
-											View parent reply
-										</a>
-									) : (
-										<>
-											<p class="ThreadCut__headerText">
-												{reply_state === ExternalReply.SAME_USER
-													? `This post has been deleted`
-													: `The post below is a reply to another user`}
-											</p>
-
-											<div class="ThreadCut__actions">
-												{reply_state !== ExternalReply.SAME_USER ? (
-													<a href={get_bsky_app_url(top_uri)} target="_blank" class="Link">
-														view in bsky.app
-													</a>
-												) : null}
-
-												{reply_state !== ExternalReply.SAME_USER && root_uri ? (
-													<span aria-hidden="true" class="ThreadCut__actionSeparator">
-														|
-													</span>
-												) : null}
-
-												{root_uri ? (
-													<a href={get_post_url(root_uri)} class="Link">
-														view root post
-													</a>
-												) : null}
-											</div>
-										</>
-									)}
-								</div>
-							</div>
-						) : null}
-
-						{repeat(ancestors, ([parent_uri, parent_post]) => (
-							<FeedPost
-								uri={parent_uri}
-								post={parent_post}
-								always_show_replies={false}
-								has_prev={true}
-								has_next={true}
-							/>
-						))}
-					</div>
+					<div class="ThreadAncestors__list">{repeat(ancestors, render_ancestor)}</div>
 				</details>
 			) : null}
 
@@ -219,6 +101,84 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 				))}
 			</div>
 		</Page>
+	);
+}
+
+/** Collects what a post is replying to, starting from the root of the thread */
+function get_ancestors(post: AppBskyFeedPost.Record): Ancestor[] {
+	const { posts } = get_page_context();
+
+	const ancestors: Ancestor[] = [];
+	const root_uri = post.reply?.root.uri;
+
+	let parent_uri = post.reply?.parent.uri;
+	let count = 0;
+
+	while (parent_uri !== undefined) {
+		const parent_post = posts.get(parent_uri);
+
+		if (parent_post === undefined) {
+			ancestors.unshift({ type: 'missing', uri: parent_uri });
+			break;
+		}
+
+		if (count++ >= MAX_ANCESTORS && parent_uri !== root_uri) {
+			ancestors.unshift({ type: 'more', uri: parent_uri });
+			break;
+		}
+
+		ancestors.unshift({ type: 'post', uri: parent_uri, post: parent_post });
+		parent_uri = parent_post.reply?.parent.uri;
+	}
+
+	// Always show where the thread started, even if we can't get all the way up to it
+	if (root_uri !== undefined && !ancestors.some((ancestor) => ancestor.uri === root_uri)) {
+		const root_post = posts.get(root_uri);
+
+		ancestors.unshift(
+			root_post !== undefined
+				? { type: 'post', uri: root_uri, post: root_post }
+				: { type: 'missing', uri: root_uri },
+		);
+	}
+
+	return ancestors;
+}
+
+function render_ancestor(ancestor: Ancestor, index: number) {
+	const { uri, type } = ancestor;
+
+	if (type === 'post') {
+		return (
+			<FeedPost uri={uri} post={ancestor.post} always_show_replies={false} has_prev={true} has_next={true} />
+		);
+	}
+
+	const is_own = get_page_context().archives.has(get_repo_id(uri));
+	const noun = index === 0 ? 'post' : 'reply';
+
+	return (
+		<div class="ThreadCut">
+			<div class="ThreadCut__aside">
+				<div class="ThreadCut__line"></div>
+			</div>
+			<div class="ThreadCut__main">
+				{type === 'more' ? (
+					<a href={get_post_url(uri)} class="Link">
+						View more parent replies
+					</a>
+				) : is_own ? (
+					`Deleted ${noun}`
+				) : (
+					<>
+						{noun === 'post' ? 'Post' : 'Reply'} by another user{' '}
+						<a href={get_bsky_app_url(uri)} target="_blank" class="Link">
+							view in bsky.app
+						</a>
+					</>
+				)}
+			</div>
+		</div>
 	);
 }
 
