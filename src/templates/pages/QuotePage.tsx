@@ -42,11 +42,13 @@ export function QuotePage({
 		<Page title={`Quotes of @${archive?.profile.handle}`} ctx={ctx} path={path}>
 			<div class="QuotePage__quoteHeader">
 				<div class="QuotePage__quoteTitleRow">
-					<a href={get_post_url(uri, ctx, path)} aria-label="Back">
-						<svg class="QuotePage__backIcon" viewBox="0 0 24 24">
-							<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
-						</svg>
-					</a>
+					{posts.has(uri) ? (
+						<a href={get_post_url(uri, ctx, path)} aria-label="Back">
+							<svg class="QuotePage__backIcon" viewBox="0 0 24 24">
+								<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
+							</svg>
+						</a>
+					) : null}
 					<div class="QuotePage__headerText">
 						<p class="QuotePage__quoteTitle">Quotes</p>
 						<p class="QuotePage__quoteCount">
