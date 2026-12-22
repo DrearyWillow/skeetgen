@@ -35,10 +35,6 @@ const BATCH_SIZE = 25;
 
 const POST_URI_RE = /^at:\/\/(did:[a-z]+:[a-zA-Z0-9._-]+)\/app\.bsky\.feed\.post\/([a-zA-Z0-9._~:-]+)$/;
 
-// Set by people who don't want their posts shown to logged-out visitors, which is
-// anyone looking at a generated archive.
-const LOGGED_IN_ONLY = '!no-unauthenticated';
-
 /** Gets the URI of the post that was reposted, unless it's their own as that's already in the export */
 export function get_outside_post(repost: unknown, did: At.DID): At.Uri | undefined {
 	const uri = (repost as Partial<AppBskyFeedRepost.Record>).subject?.uri;
@@ -95,15 +91,10 @@ export async function fetch_reposts(appview: string, uris: At.Uri[], signal: Abo
 	};
 
 	let found = 0;
-	let hidden = 0;
 	let failed = 0;
 	let done = 0;
 
 	const add_post = (uri: At.Uri, author: AuthorView, record: unknown) => {
-		if (author.labels?.some((label) => label.val === LOGGED_IN_ONLY)) {
-			return false;
-		}
-
 		saved.authors[author.did] = {
 			handle: author.handle,
 			displayName: author.displayName?.trim() || undefined,
@@ -111,7 +102,6 @@ export async function fetch_reposts(appview: string, uris: At.Uri[], signal: Abo
 		};
 
 		saved.posts[uri] = record as AppBskyFeedPost.Record;
-		return true;
 	};
 
 	await map_promises(
@@ -126,11 +116,7 @@ export async function fetch_reposts(appview: string, uris: At.Uri[], signal: Abo
 				);
 
 				for (const post of data.posts) {
-					if (!add_post(post.uri, post.author, post.record)) {
-						hidden++;
-						continue;
-					}
-
+					add_post(post.uri, post.author, post.record);
 					found++;
 
 					const quoted = get_quoted_post(post.embed);
@@ -151,15 +137,12 @@ export async function fetch_reposts(appview: string, uris: At.Uri[], signal: Abo
 		{ concurrency: 4, signal: signal },
 	);
 
-	const gone = uris.length - found - hidden - failed;
+	const gone = uris.length - found - failed;
 
 	logger.log(`Saved ${found} of ${uris.length} reposts`);
 
 	if (gone > 0) {
 		logger.log(`${gone} reposted posts are no longer available`);
-	}
-	if (hidden > 0) {
-		logger.log(`Skipped ${hidden} reposts from people who only show posts to logged-in users`);
 	}
 	if (failed > 0) {
 		logger.warn(`Failed to download ${failed} reposts, try exporting again to get them`);
@@ -293,7 +276,6 @@ interface AuthorView {
 	handle: string;
 	displayName?: string;
 	avatar?: string;
-	labels?: { val: string }[];
 }
 
 interface QuotedPostView {
