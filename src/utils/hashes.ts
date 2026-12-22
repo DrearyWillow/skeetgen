@@ -2,7 +2,7 @@ import { coerce } from 'multiformats/bytes';
 import { from } from 'multiformats/hashes/hasher';
 
 export const sha256 = (input: Uint8Array) => {
-	return crypto.subtle.digest('sha-256', input);
+	return crypto.subtle.digest('sha-256', input as Uint8Array<ArrayBuffer>);
 };
 
 export const mf_sha256 = from({

@@ -34,7 +34,7 @@ export function create_iterable_reader(iterable: AsyncIterable<Uint8Array>): Ite
 	const iterator = iterable[Symbol.asyncIterator]();
 
 	let pages: Uint8Array[] = [];
-	let buffer = EMPTY_BUFFER;
+	let buffer: Uint8Array = EMPTY_BUFFER;
 
 	let ptr = 0;
 	let size = 0;
