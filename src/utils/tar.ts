@@ -7,7 +7,7 @@ export interface TarFileAttributes {
 	uid?: number;
 	/** @default 1000 */
 	gid?: number;
-	/** @default Date.now() */
+	/** @default Math.floor(Date.now() / 1000) */
 	mtime?: number;
 	/** @default "" */
 	user?: string;
@@ -96,8 +96,8 @@ export function write_tar_entry(entry: TarFileEntry): ArrayBuffer {
 	// File size
 	write_str(buf, pad(data_size, 11), 124, 12);
 
-	// Modified time
-	write_str(buf, pad(attrs.mtime ?? Date.now(), 11), 136, 12);
+	// Modified time (POSIX tar expects seconds since epoch)
+	write_str(buf, pad(attrs.mtime ?? Math.floor(Date.now() / 1000), 11), 136, 12);
 
 	// File type
 	// write_str(buf, '0', 156, 12);
