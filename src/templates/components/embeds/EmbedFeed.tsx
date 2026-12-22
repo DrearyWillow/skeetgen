@@ -7,17 +7,16 @@ import type { ContextData } from '../../context.ts';
 export interface EmbedFeedProps {
 	record: AppBskyFeedGenerator.Record;
 	archive: ContextData;
-	path: string;
 }
 
-function EmbedFeed({ record, archive, path }: EmbedFeedProps) {
+function EmbedFeed({ record, archive }: EmbedFeedProps) {
 	return (
 		<div class="EmbedFeed">
 			<div class="EmbedFeed__avatarContainer">
 				{record.avatar ? (
 					<img
 						loading="lazy"
-						src={get_blob_url(get_blob_str(record.avatar), archive, path)}
+						src={get_blob_url(get_blob_str(record.avatar), archive)}
 						class="EmbedFeed__avatar"
 					/>
 				) : null}

@@ -1,9 +1,7 @@
 import type { At } from '@mary/bluesky-client/lexicons';
 
-// import { get_page_context } from '../context.ts';
+import { get_page_context, type ContextData } from '../context.ts';
 import { get_dirname, join_path, relative_path } from './path.ts';
-import type { ContextMap } from '../context.ts';
-import type { ContextData } from '../context.ts';
 
 export function get_record_key(uri: At.Uri) {
 	const idx = uri.lastIndexOf('/');
@@ -61,29 +59,28 @@ export function get_cid_segment(cid: string) {
 	return `${cid.slice(0, split)}/${cid.slice(split)}`;
 }
 
-export function get_relative_url(url: string, path: string) {
-	return relative_path(get_dirname(path), url);
+export function get_relative_url(url: string) {
+	const ctx = get_page_context();
+
+	return relative_path(get_dirname(ctx.path), url);
 }
 
-export function get_asset_url(asset: string, ctx: ContextMap, path: string) {
-	const asset_dir = ctx.values().next().value?.asset_dir ?? `/assets`;
-	return get_relative_url(join_path(asset_dir, asset), path);
+export function get_asset_url(asset: string) {
+	return get_relative_url(join_path('/assets', asset));
 }
 
-export function get_blob_url(cid: string, archive: ContextData, path: string) {
+export function get_blob_url(cid: string, archive: ContextData) {
 	const segment = get_cid_segment(cid);
 
-	return get_relative_url(join_path(archive.blob_dir, `${segment}`), path);
+	return get_relative_url(join_path(archive.blob_dir, segment));
 }
 
-export function get_post_url(uri: At.Uri, ctx: ContextMap, path: string) {
-	const did = get_repo_id(uri) as At.DID;
-	const archive = ctx.get(did) as ContextData;
-	const segment = get_tid_segment(get_record_key(uri));
+export function get_post_url(uri: At.Uri) {
+	return get_relative_url(`/posts/${uri_to_postref(uri)}.html`);
+}
 
-	// probably over-engineered and i don't need ctx,
-	// you can get the postref from uri and assume /posts from there, but w/e
-	return get_relative_url(join_path(archive.posts_dir, `${segment}.html`), path);
+export function get_profile_url(did: At.DID) {
+	return get_relative_url(`/profile/${sanitize_did(did)}/posts/1.html`);
 }
 
 export function make_bsky_post_aturi(did: At.DID, rkey: string) {

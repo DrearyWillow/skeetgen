@@ -7,8 +7,7 @@ import { create_timeline_slices, type PostTuple } from '../utils/timeline.ts';
 
 import FeedPost from '../components/FeedPost.tsx';
 import Page from '../components/Page.tsx';
-import { get_blob_str, type ContextData, type ContextMap } from '../context.ts';
-import type { PostGraphMap } from '../utils/posts.ts';
+import { get_blob_str, type ContextData } from '../context.ts';
 import { format_long } from '../intl/number.ts';
 import type { TimelineType, TimelineTypeRecord } from './TimelinePage.tsx';
 
@@ -17,9 +16,6 @@ export interface ProfilePageProps {
 	current_page: number;
 	total_pages: number;
 	posts: PostTuple[];
-	ctx: ContextMap;
-	path: string;
-	graph: PostGraphMap;
 	profile_archive: ContextData;
 	post_counts: TimelineTypeRecord;
 }
@@ -36,9 +32,6 @@ export function ProfilePage({
 	current_page,
 	total_pages,
 	posts,
-	ctx,
-	path,
-	graph,
 	profile_archive,
 	post_counts,
 }: ProfilePageProps) {
@@ -52,23 +45,15 @@ export function ProfilePage({
 	const pfp = profile?.avatar ? get_blob_str(profile.avatar) : undefined;
 
 	return (
-		<Page
-			title={`@${profile_archive.profile.handle} - ${label} (page ${current_page})`}
-			ctx={ctx}
-			path={path}
-		>
+		<Page title={`@${profile_archive.profile.handle} - ${label} (page ${current_page})`}>
 			<div class="ProfilePage__profileHeader">
 				<div class={'ProfilePage__bannerContainer'}>
 					{banner ? (
-						<img
-							loading="lazy"
-							src={get_blob_url(banner, profile_archive, path)}
-							class="ProfilePage__banner"
-						/>
+						<img loading="lazy" src={get_blob_url(banner, profile_archive)} class="ProfilePage__banner" />
 					) : null}
 					<div class={'ProfilePage__pfpContainer'}>
 						{pfp ? (
-							<img loading="lazy" src={get_blob_url(pfp, profile_archive, path)} class="ProfilePage__pfp" />
+							<img loading="lazy" src={get_blob_url(pfp, profile_archive)} class="ProfilePage__pfp" />
 						) : null}
 					</div>
 				</div>
@@ -81,34 +66,15 @@ export function ProfilePage({
 			</div>
 
 			<div class="Filters">
-				<FilterButton
-					type="posts"
-					active={type === 'posts'}
-					count={post_counts.posts}
-					prefix={prefix}
-					path={path}
-				/>
+				<FilterButton type="posts" active={type === 'posts'} count={post_counts.posts} prefix={prefix} />
 				<FilterButton
 					type="with_replies"
 					active={type === 'with_replies'}
 					count={post_counts.with_replies}
 					prefix={prefix}
-					path={path}
 				/>
-				<FilterButton
-					type="media"
-					active={type === 'media'}
-					count={post_counts.media}
-					prefix={prefix}
-					path={path}
-				/>
-				<FilterButton
-					type="videos"
-					active={type === 'videos'}
-					count={post_counts.videos}
-					prefix={prefix}
-					path={path}
-				/>
+				<FilterButton type="media" active={type === 'media'} count={post_counts.media} prefix={prefix} />
+				<FilterButton type="videos" active={type === 'videos'} count={post_counts.videos} prefix={prefix} />
 			</div>
 
 			<hr />
@@ -127,9 +93,6 @@ export function ProfilePage({
 										has_prev={idx !== 0}
 										has_next={idx !== arr.length - 1}
 										always_show_replies={true}
-										ctx={ctx}
-										path={path}
-										graph={graph}
 									/>
 								);
 							})}
@@ -144,7 +107,7 @@ export function ProfilePage({
 						return (
 							<a
 								aria-label={`Go to page ${val}`}
-								href={get_relative_url(`/${prefix}/${type}/${val}.html`, path)}
+								href={get_relative_url(`/${prefix}/${type}/${val}.html`)}
 								class={
 									'Interactive ProfilePage__page Interactive--primary' +
 									(val === current_page ? ' ProfilePage__page--active' : '')
@@ -161,11 +124,7 @@ export function ProfilePage({
 						return (
 							<a
 								title={!disabled ? `Go to previous page` : undefined}
-								href={
-									!disabled
-										? get_relative_url(`/${prefix}/${type}/${current_page - 1}.html`, path)
-										: undefined
-								}
+								href={!disabled ? get_relative_url(`/${prefix}/${type}/${current_page - 1}.html`) : undefined}
 								class={
 									'ProfilePage__page' +
 									(!disabled ? ' Interactive Interactive--primary' : ' ProfilePage__page--disabled')
@@ -184,11 +143,7 @@ export function ProfilePage({
 						return (
 							<a
 								title={!disabled ? `Go to next page` : undefined}
-								href={
-									!disabled
-										? get_relative_url(`/${prefix}/${type}/${current_page + 1}.html`, path)
-										: undefined
-								}
+								href={!disabled ? get_relative_url(`/${prefix}/${type}/${current_page + 1}.html`) : undefined}
 								class={
 									'ProfilePage__page' +
 									(!disabled ? ' Interactive Interactive--primary' : ' ProfilePage__page--disabled')
@@ -221,7 +176,7 @@ export function ProfilePage({
 				})}
 			</div>
 
-			<script src={get_asset_url('page-input.js', ctx, path)}></script>
+			<script src={get_asset_url('page-input.js')}></script>
 		</Page>
 	);
 }
@@ -230,14 +185,13 @@ interface FilterButtonProps {
 	type: TimelineType;
 	active: boolean;
 	prefix: string;
-	path: string;
 	count: number;
 }
 
-function FilterButton({ active, type, prefix, path, count }: FilterButtonProps) {
+function FilterButton({ active, type, prefix, count }: FilterButtonProps) {
 	return (
 		<a
-			href={get_relative_url(`/${prefix}/${type}/1.html`, path)}
+			href={get_relative_url(`/${prefix}/${type}/1.html`)}
 			class={'Interactive Interactive--primary Filter' + (active ? ' Filter--active' : '')}
 		>
 			{`${TYPE_LABELS[type] ?? type} (${format_long(count || 0)})`}

@@ -1,28 +1,25 @@
+import { get_page_context } from '../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 
 import { format_abs_date, format_abs_date_time } from '../intl/time.ts';
-import { get_blob_url, get_post_url, get_relative_url, get_repo_id, sanitize_did } from '../utils/url.ts';
+import { get_blob_url, get_post_url, get_profile_url, get_repo_id } from '../utils/url.ts';
 
 import Embed from './Embed.tsx';
 import RichTextRenderer from './RichTextRenderer.tsx';
-import type { ContextMap, ContextData } from '../context.ts';
+import type { ContextData } from '../context.ts';
 
 export interface ReplyPostProps {
 	uri: At.Uri;
 	post: AppBskyFeedPost.Record;
 	has_children: boolean;
 	has_parent: boolean;
-	ctx: ContextMap;
-	path: string;
 }
 
-function ReplyPost({ uri, post, has_children, has_parent, ctx, path }: ReplyPostProps) {
-	const archive = ctx.get(get_repo_id(uri)) as ContextData;
+function ReplyPost({ uri, post, has_children, has_parent }: ReplyPostProps) {
+	const ctx = get_page_context();
+	const archive = ctx.archives.get(get_repo_id(uri)) as ContextData;
 
-	const profile_page_url = get_relative_url(
-		`/profile/${sanitize_did(archive.profile.did)}/posts/1.html`,
-		path,
-	);
+	const profile_page_url = get_profile_url(archive.profile.did);
 
 	return (
 		<div class="ReplyPost">
@@ -32,7 +29,7 @@ function ReplyPost({ uri, post, has_children, has_parent, ctx, path }: ReplyPost
 						{archive.profile.avatar ? (
 							<img
 								loading="lazy"
-								src={get_blob_url(archive.profile.avatar, archive, path)}
+								src={get_blob_url(archive.profile.avatar, archive)}
 								class="ReplyPost__avatar"
 							/>
 						) : null}
@@ -64,7 +61,7 @@ function ReplyPost({ uri, post, has_children, has_parent, ctx, path }: ReplyPost
 					</span>
 
 					<a
-						href={get_post_url(uri, ctx, path)}
+						href={get_post_url(uri)}
 						aria-label={format_abs_date_time(post.createdAt)}
 						class="ReplyPost__datetime"
 					>
@@ -76,9 +73,7 @@ function ReplyPost({ uri, post, has_children, has_parent, ctx, path }: ReplyPost
 					<RichTextRenderer text={post.text} facets={post.facets} />
 				</div>
 
-				{post.embed ? (
-					<Embed embed={post.embed} large={false} archive={archive} ctx={ctx} path={path} />
-				) : null}
+				{post.embed ? <Embed embed={post.embed} large={false} archive={archive} /> : null}
 			</div>
 		</div>
 	);

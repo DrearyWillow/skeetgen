@@ -1,8 +1,7 @@
+import { get_page_context } from '../context.ts';
 import type { At } from '@mary/bluesky-client/lexicons';
 import { repeat } from '@intrnl/jsx-to-string';
 
-import type { ContextMap } from '../context';
-import type { AllPostsMap, PostGraphMap } from '../utils/posts';
 import Page from '../components/Page';
 import { get_asset_url, get_post_url, get_relative_url, get_repo_id, uri_to_postref } from '../utils/url';
 import FeedPost from '../components/FeedPost';
@@ -15,35 +14,22 @@ export interface QuotePageProps {
 	total_quotes: number;
 	current_page: number;
 	total_pages: number;
-	ctx: ContextMap;
-	graph: PostGraphMap;
-	posts: AllPostsMap;
-	path: string;
 }
 
-export function QuotePage({
-	uri,
-	quote_uris,
-	total_quotes,
-	current_page,
-	total_pages,
-	ctx,
-	graph,
-	posts,
-	path,
-}: QuotePageProps) {
-	const archive = ctx.get(get_repo_id(uri));
+export function QuotePage({ uri, quote_uris, total_quotes, current_page, total_pages }: QuotePageProps) {
+	const { archives, posts } = get_page_context();
+	const archive = archives.get(get_repo_id(uri));
 
 	const pagination = create_pagination(current_page, total_pages);
 
 	const pathdir = `/quotes/${uri_to_postref(uri)}`;
 
 	return (
-		<Page title={`Quotes of @${archive?.profile.handle}`} ctx={ctx} path={path}>
+		<Page title={`Quotes of @${archive?.profile.handle}`}>
 			<div class="QuotePage__quoteHeader">
 				<div class="QuotePage__quoteTitleRow">
 					{posts.has(uri) ? (
-						<a href={get_post_url(uri, ctx, path)} aria-label="Back">
+						<a href={get_post_url(uri)} aria-label="Back">
 							<svg class="QuotePage__backIcon" viewBox="0 0 24 24">
 								<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
 							</svg>
@@ -70,9 +56,6 @@ export function QuotePage({
 								always_show_replies={false}
 								has_prev={false}
 								has_next={false}
-								ctx={ctx}
-								path={path}
-								graph={graph}
 							/>
 						</>
 					);
@@ -87,7 +70,7 @@ export function QuotePage({
 								return (
 									<a
 										aria-label={`Go to page ${val}`}
-										href={get_relative_url(`${pathdir}/${val}.html`, path)}
+										href={get_relative_url(`${pathdir}/${val}.html`)}
 										class={
 											'Interactive QuotePage__page Interactive--primary' +
 											(val === current_page ? ' QuotePage__page--active' : '')
@@ -104,9 +87,7 @@ export function QuotePage({
 								return (
 									<a
 										title={!disabled ? `Go to previous page` : undefined}
-										href={
-											!disabled ? get_relative_url(`${pathdir}/${current_page - 1}.html`, path) : undefined
-										}
+										href={!disabled ? get_relative_url(`${pathdir}/${current_page - 1}.html`) : undefined}
 										class={
 											'QuotePage__page' +
 											(!disabled ? ' Interactive Interactive--primary' : ' QuotePage__page--disabled')
@@ -125,9 +106,7 @@ export function QuotePage({
 								return (
 									<a
 										title={!disabled ? `Go to next page` : undefined}
-										href={
-											!disabled ? get_relative_url(`${pathdir}/${current_page + 1}.html`, path) : undefined
-										}
+										href={!disabled ? get_relative_url(`${pathdir}/${current_page + 1}.html`) : undefined}
 										class={
 											'QuotePage__page' +
 											(!disabled ? ' Interactive Interactive--primary' : ' QuotePage__page--disabled')
@@ -159,7 +138,7 @@ export function QuotePage({
 							return null;
 						})}
 					</div>
-					<script src={get_asset_url('page-input.js', ctx, path)}></script>
+					<script src={get_asset_url('page-input.js')}></script>
 				</>
 			) : null}
 

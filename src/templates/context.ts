@@ -12,10 +12,10 @@ import type {
 
 import { CID } from 'multiformats/cid';
 
+import type { AllPostsMap, PostGraphMap, QuotesMap } from './utils/posts.ts';
+
 export interface ContextData {
-	posts_dir: string;
 	blob_dir: string;
-	asset_dir: string;
 
 	records: {
 		feeds: Map<string, AppBskyFeedGenerator.Record>;
@@ -35,8 +35,43 @@ export interface ContextData {
 
 export type ContextMap = Map<At.DID, ContextData>;
 
-export function render_page(page: TrustedHTML): string {
-	return '<!doctype html>' + page.value;
+export interface BaseContext {
+	/** Every account in this archive */
+	archives: ContextMap;
+	/** Every post across all accounts */
+	posts: AllPostsMap;
+	/** Which posts reply to which, across all accounts */
+	graph: PostGraphMap;
+	/** Which posts quote which, across all accounts */
+	quotes: QuotesMap;
+}
+
+export interface PageContext extends BaseContext {
+	/** Path of the page being rendered, links are made relative to this */
+	path: string;
+}
+
+export interface RenderPageOptions {
+	context: PageContext;
+	render: () => TrustedHTML;
+}
+
+let curr_context: PageContext | undefined;
+
+export function render_page({ context, render }: RenderPageOptions): string {
+	const prev_context = curr_context;
+
+	try {
+		curr_context = context;
+		return '<!doctype html>' + render().value;
+	} finally {
+		curr_context = prev_context;
+	}
+}
+
+/** Only valid while a page is being rendered */
+export function get_page_context(): PageContext {
+	return curr_context!;
 }
 
 export function get_blob_str(blob: At.Blob) {
@@ -57,48 +92,3 @@ export function get_blob_str(blob: At.Blob) {
 export function is_did(str: At.DID): str is At.DID {
 	return str.startsWith('did:');
 }
-
-// import type { PostGraphEntry } from './utils/posts.ts';
-
-// let curr_context: PageContext | undefined;
-
-// export interface BaseContext {
-// 	posts_dir: string;
-// 	blob_dir: string;
-// 	asset_dir: string;
-
-// 	profile: AppBskyActorDefs.ProfileViewBasic;
-
-// 	records: {
-// 		feeds: Map<string, AppBskyFeedGenerator.Record>;
-// 		lists: Map<string, AppBskyGraphList.Record>;
-// 		posts: Map<string, AppBskyFeedPost.Record>;
-// 		threadgates: Map<string, AppBskyFeedThreadgate.Record>;
-// 	};
-
-// 	post_graph: Map<string, PostGraphEntry>;
-// }
-
-// export interface PageContext extends BaseContext {
-// 	path: string;
-// }
-
-// export interface RenderPageOptions {
-// 	context: PageContext;
-// 	render: () => TrustedHTML;
-// }
-
-// export function render_page({ context, render }: RenderPageOptions): string {
-// 	const prev_context = curr_context;
-
-// 	try {
-// 		curr_context = context;
-// 		return '<!doctype html>' + render().value;
-// 	} finally {
-// 		curr_context = prev_context;
-// 	}
-// }
-
-// export function get_page_context(): PageContext {
-// 	return curr_context!;
-// }

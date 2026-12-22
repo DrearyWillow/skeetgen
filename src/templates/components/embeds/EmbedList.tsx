@@ -13,10 +13,9 @@ const LIST_PURPOSE_LABELS: Record<AppBskyGraphDefs.ListPurpose, string> = {
 export interface EmbedListProps {
 	record: AppBskyGraphList.Record;
 	archive: ContextData;
-	path: string;
 }
 
-function EmbedList({ record, archive, path }: EmbedListProps) {
+function EmbedList({ record, archive }: EmbedListProps) {
 	const raw_purpose = record.purpose;
 	const purpose = raw_purpose in LIST_PURPOSE_LABELS ? LIST_PURPOSE_LABELS[raw_purpose] : raw_purpose;
 
@@ -26,7 +25,7 @@ function EmbedList({ record, archive, path }: EmbedListProps) {
 				{record.avatar ? (
 					<img
 						loading="lazy"
-						src={get_blob_url(get_blob_str(record.avatar), archive, path)}
+						src={get_blob_url(get_blob_str(record.avatar), archive)}
 						class="EmbedList__avatar"
 					/>
 				) : null}

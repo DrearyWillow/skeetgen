@@ -8,10 +8,9 @@ export interface EmbedImageProps {
 	video: EmbeddedVideo;
 	is_bordered: boolean;
 	archive: ContextData;
-	path: string;
 }
 
-function EmbedVideo({ video, is_bordered, archive, path }: EmbedImageProps) {
+function EmbedVideo({ video, is_bordered, archive }: EmbedImageProps) {
 	const alt = video.alt;
 	const aspectRatio = video.aspectRatio;
 
@@ -31,7 +30,7 @@ function EmbedVideo({ video, is_bordered, archive, path }: EmbedImageProps) {
 		<div class={'EmbedVideo' + (is_bordered ? ' EmbedVideo--bordered' : '')}>
 			<div class={'EmbedVideo__videoContainer ' + cn} style={{ 'aspect-ratio': ratio }}>
 				<video preload="metadata" controls aria-label={alt} class="EmbedVideo__video">
-					<source src={get_blob_url(cid, archive, path)} type="video/mp4" />
+					<source src={get_blob_url(cid, archive)} type="video/mp4" />
 				</video>
 				{alt ? (
 					<button class="EmbedVideo__altButton" type="button" onclick={`showAltText(${JSON.stringify(alt)})`}>

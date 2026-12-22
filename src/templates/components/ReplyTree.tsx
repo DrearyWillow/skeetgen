@@ -1,38 +1,34 @@
+import { get_page_context } from '../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 import { repeat } from '@intrnl/jsx-to-string';
 
 import { get_post_url } from '../utils/url.ts';
 import ReplyPost from './ReplyPost.tsx';
-import type { ContextMap } from '../context.ts';
 import type { ContextData } from '../context.ts';
-import type { AllPostsMap, PostGraphMap } from '../utils/posts.ts';
 
 export interface ReplyTreeProps {
 	uri: At.Uri;
 	post: AppBskyFeedPost.Record;
 	depth: number;
 	has_next: boolean;
-	ctx: ContextMap;
 	archive: ContextData;
-	path: string;
-	graph: PostGraphMap;
-	posts: AllPostsMap;
 }
 
 const MOBILE_DEPTH_LIMIT = 3;
 const DESKTOP_DEPTH_LIMIT = 7;
 
-function ReplyTree({ uri, post, depth, has_next, ctx, archive, path, graph, posts }: ReplyTreeProps) {
+function ReplyTree({ uri, post, depth, has_next, archive }: ReplyTreeProps) {
+	const ctx = get_page_context();
 	const children: [uri: At.Uri, post: AppBskyFeedPost.Record][] = [];
 
 	{
-		const entry = graph.get(uri);
+		const entry = ctx.graph.get(uri);
 		if (entry !== undefined) {
 			const descendants = entry.descendants;
 
 			for (let i = 0, ilen = descendants.length; i < ilen; i++) {
 				const child_uri = descendants[i];
-				const child_post = posts.get(child_uri);
+				const child_post = ctx.posts.get(child_uri);
 
 				if (child_post !== undefined) {
 					children.push([child_uri, child_post]);
@@ -48,11 +44,7 @@ function ReplyTree({ uri, post, depth, has_next, ctx, archive, path, graph, post
 				post={child_post}
 				depth={depth + 1}
 				has_next={index !== children.length - 1}
-				ctx={ctx}
 				archive={archive}
-				path={path}
-				graph={graph}
-				posts={posts}
 			/>
 		));
 	};
@@ -62,7 +54,7 @@ function ReplyTree({ uri, post, depth, has_next, ctx, archive, path, graph, post
 			<div class="ReplyTree__hasMore">
 				<div class="ReplyTree__hasMoreLine"></div>
 
-				<a href={get_post_url(uri, ctx, path)} class="Link ReplyTree__hasMoreText">
+				<a href={get_post_url(uri)} class="Link ReplyTree__hasMoreText">
 					show {children.length} {children.length === 1 ? 'reply' : 'replies'}
 				</a>
 			</div>
@@ -73,14 +65,7 @@ function ReplyTree({ uri, post, depth, has_next, ctx, archive, path, graph, post
 		<div class="ReplyTree">
 			{has_next ? <div class="ReplyTree__hasSiblingLine"></div> : null}
 
-			<ReplyPost
-				uri={uri}
-				post={post}
-				has_children={children.length > 0}
-				has_parent={depth > 0}
-				ctx={ctx}
-				path={path}
-			/>
+			<ReplyPost uri={uri} post={post} has_children={children.length > 0} has_parent={depth > 0} />
 
 			{children.length > 0 && (
 				<div class="ReplyTree__children">

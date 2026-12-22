@@ -1,20 +1,16 @@
+import { get_page_context } from '../context.ts';
 import { format_long } from '../intl/number.ts';
 
 import Page from '../components/Page.tsx';
-import type { ContextMap } from '../context.ts';
-import { get_relative_url, sanitize_did } from '../utils/url.ts';
+import { get_profile_url } from '../utils/url.ts';
 
-export interface WelcomePageProps {
-	ctx: ContextMap;
-	path: string;
-}
-
-export function WelcomePage({ ctx, path }: WelcomePageProps) {
+export function WelcomePage() {
+	const ctx = get_page_context();
 	let root_amount = 0;
 	let replies_amount = 0;
 	let post_amount = 0;
 	{
-		for (const [_, archive] of ctx) {
+		for (const [_, archive] of ctx.archives) {
 			post_amount += archive.records.posts.size;
 			for (const post of archive.records.posts.values()) {
 				if (post.reply === undefined) {
@@ -27,7 +23,7 @@ export function WelcomePage({ ctx, path }: WelcomePageProps) {
 	}
 
 	return (
-		<Page title={`Bluesky archive`} ctx={ctx} path={path}>
+		<Page title={`Bluesky archive`}>
 			<div class="WelcomePage__content">
 				<h1 class="WelcomePage__header">Welcome to a Bluesky archive</h1>
 				<p class="WelcomePage__paragraph">
@@ -36,12 +32,12 @@ export function WelcomePage({ ctx, path }: WelcomePageProps) {
 				</p>
 				<p class="WelcomePage__paragraph">Accounts in this archive:</p>
 				<ul class="WelcomePage__list">
-					{Array.from(ctx.values()).map((archive) => (
+					{Array.from(ctx.archives.values()).map((archive) => (
 						<li>
-							<a href={get_relative_url(`/profile/${sanitize_did(archive.profile.did)}/posts/1.html`, path)}>
+							<a href={get_profile_url(archive.profile.did)}>
 								<strong>{archive.profile.handle}</strong>
 							</a>{' '}
-							<a href={get_relative_url(`/profile/${sanitize_did(archive.profile.did)}/posts/1.html`, path)}>
+							<a href={get_profile_url(archive.profile.did)}>
 								<code>{archive.profile.did}</code>
 							</a>
 						</li>

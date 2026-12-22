@@ -1,10 +1,10 @@
+import { get_page_context } from '../../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 
 import { format_abs_date } from '../../intl/time.ts';
 import { get_blob_url, get_post_url, get_repo_id } from '../../utils/url.ts';
 
 import EmbedImage from './EmbedImage.tsx';
-import type { ContextMap } from '../../context.ts';
 import type { ExtendedEmbed } from '../../utils/embed.ts';
 import EmbedVideo from './EmbedVideo.tsx';
 
@@ -12,11 +12,10 @@ export interface EmbedPostProps {
 	uri: At.Uri;
 	record: AppBskyFeedPost.Record;
 	large: boolean;
-	ctx: ContextMap;
-	path: string;
 }
 
-function EmbedPost({ uri, record, large, ctx, path }: EmbedPostProps) {
+function EmbedPost({ uri, record, large }: EmbedPostProps) {
+	const ctx = get_page_context();
 	const text = record.text;
 	const images = get_post_images(record);
 	const video = get_post_video(record);
@@ -24,19 +23,19 @@ function EmbedPost({ uri, record, large, ctx, path }: EmbedPostProps) {
 	const show_large_media = (images !== undefined || video !== undefined) && (large || !text);
 
 	const did = get_repo_id(uri) as At.DID;
-	const archive = ctx.get(did);
+	const archive = ctx.archives.get(did);
 
 	return (
 		<div class="EmbedPost Interactive">
 			{/* The link is laid over the card rather than wrapping it, so that videos and alt text buttons inside can sit above it and stay clickable. */}
-			<a href={get_post_url(uri, ctx, path)} aria-label="View quoted post" class="EmbedPost__link"></a>
+			<a href={get_post_url(uri)} aria-label="View quoted post" class="EmbedPost__link"></a>
 
 			<div class="EmbedPost__header">
 				<div class="EmbedPost__avatarContainer">
 					{archive?.profile.avatar ? (
 						<img
 							loading="lazy"
-							src={get_blob_url(archive.profile.avatar, archive, path)}
+							src={get_blob_url(archive.profile.avatar, archive)}
 							class="EmbedPost__avatar"
 						/>
 					) : null}
@@ -68,12 +67,11 @@ function EmbedPost({ uri, record, large, ctx, path }: EmbedPostProps) {
 								is_bordered={true}
 								allow_standalone_ratio={false}
 								archive={archive}
-								path={path}
 							/>
 						</div>
 					) : video && !large && archive ? (
 						<div class="EmbedPost__videoAside">
-							<EmbedVideo video={video} is_bordered={true} archive={archive} path={path} />
+							<EmbedVideo video={video} is_bordered={true} archive={archive} />
 						</div>
 					) : null}
 
@@ -84,18 +82,12 @@ function EmbedPost({ uri, record, large, ctx, path }: EmbedPostProps) {
 			{images && show_large_media && archive ? (
 				<>
 					{text ? <div class="EmbedPost__divider"></div> : null}
-					<EmbedImage
-						images={images}
-						is_bordered={false}
-						allow_standalone_ratio={false}
-						archive={archive}
-						path={path}
-					/>
+					<EmbedImage images={images} is_bordered={false} allow_standalone_ratio={false} archive={archive} />
 				</>
 			) : video && show_large_media && archive ? (
 				<>
 					{text ? <div class="EmbedPost__divider"></div> : null}
-					<EmbedVideo video={video} is_bordered={false} archive={archive} path={path} />
+					<EmbedVideo video={video} is_bordered={false} archive={archive} />
 				</>
 			) : null}
 		</div>

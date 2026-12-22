@@ -1,9 +1,9 @@
+import { get_page_context } from '../context.ts';
 import { html } from '@intrnl/jsx-to-string';
 
 import { get_asset_url, get_tid_segment, sanitize_did } from '../utils/url.ts';
 
 import Page from '../components/Page.tsx';
-import type { ContextMap } from '../context.ts';
 import type { ExtendedEmbed } from '../utils/embed.ts';
 import type { At } from '@mary/bluesky-client/lexicons';
 
@@ -22,20 +22,16 @@ type MinimumProfile = {
 	did: At.DID;
 };
 
-export interface SearchPageProps {
-	ctx: ContextMap;
-	path: string;
-}
-
 type PostEntry = [rkey: string, text: string, ts: number, flag: number, alt: string, profile: MinimumProfile];
 
 const is_nan = Number.isNaN;
 
-export function SearchPage({ ctx, path }: SearchPageProps) {
+export function SearchPage() {
+	const ctx = get_page_context();
 	const entries: PostEntry[] = [];
 
 	{
-		for (const [did, archive] of ctx) {
+		for (const [did, archive] of ctx.archives) {
 			const profile = {
 				displayName: archive.profile.displayName || '',
 				handle: archive.profile.handle,
@@ -100,7 +96,7 @@ export function SearchPage({ ctx, path }: SearchPageProps) {
 	}
 
 	return (
-		<Page title={`Search posts`} ctx={ctx} path={path}>
+		<Page title={`Search posts`}>
 			<div id="root">
 				<noscript>
 					<p class="SearchPage__noscript">This search page requires JavaScript to run.</p>
@@ -116,7 +112,7 @@ export function SearchPage({ ctx, path }: SearchPageProps) {
 					{html(JSON.stringify(entries).replaceAll('</script>', '<\\/script>'))}
 				</script>
 
-				<script src={get_asset_url('search.js', ctx, path)}></script>
+				<script src={get_asset_url('search.js')}></script>
 			</div>
 		</Page>
 	);

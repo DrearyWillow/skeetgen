@@ -1,6 +1,5 @@
+import { get_page_context } from '../context.ts';
 import type { At } from '@mary/bluesky-client/lexicons';
-
-// import { get_page_context } from '../context.ts';
 import { get_collection_ns, get_record_key, get_repo_id } from '../utils/url.ts';
 
 import type {
@@ -18,7 +17,6 @@ import EmbedList from './embeds/EmbedList.tsx';
 import EmbedNotFound from './embeds/EmbedNotFound.tsx';
 import EmbedPost from './embeds/EmbedPost.tsx';
 // import EmbedAltText from './embeds/EmbedAltText.tsx'
-import type { ContextMap } from '../context.ts';
 import type { ContextData } from '../context.ts';
 import EmbedVideo from './embeds/EmbedVideo.tsx';
 
@@ -26,12 +24,10 @@ export interface EmbedProps {
 	// embed: NonNullable<AppBskyFeedPost.Record['embed']>;
 	embed: ExtendedEmbed;
 	large: boolean;
-	ctx: ContextMap;
 	archive: ContextData;
-	path: string;
 }
 
-function Embed({ embed, large, ctx, archive, path }: EmbedProps) {
+function Embed({ embed, large, archive }: EmbedProps) {
 	let images: EmbeddedImage[] | undefined;
 	let link: EmbeddedLink | undefined;
 	let record: EmbeddedRecord | undefined;
@@ -68,27 +64,22 @@ function Embed({ embed, large, ctx, archive, path }: EmbedProps) {
 
 	return (
 		<div class="Embed">
-			{link ? <EmbedLink link={link} path={path} archive={archive} /> : null}
+			{link ? <EmbedLink link={link} archive={archive} /> : null}
 			{images ? (
-				<EmbedImage
-					images={images}
-					is_bordered={true}
-					allow_standalone_ratio={true}
-					path={path}
-					archive={archive}
-				/>
+				<EmbedImage images={images} is_bordered={true} allow_standalone_ratio={true} archive={archive} />
 			) : null}
-			{video ? <EmbedVideo video={video} is_bordered={true} archive={archive} path={path} /> : null}
+			{video ? <EmbedVideo video={video} is_bordered={true} archive={archive} /> : null}
 			{/* TODO: alt text link chips */}
 			{/* {(images || video) && large ? <EmbedAltText video={video} images={images}  /> : null} */}
-			{record ? render_record(record, large, ctx, path) : null}
+			{record ? render_record(record, large) : null}
 		</div>
 	);
 }
 
 export default Embed;
 
-function render_record(record: EmbeddedRecord, large: boolean, ctx: ContextMap, path: string) {
+function render_record(record: EmbeddedRecord, large: boolean) {
+	const ctx = get_page_context();
 	const uri = record.uri;
 
 	const ns = get_collection_ns(uri);
@@ -96,18 +87,18 @@ function render_record(record: EmbeddedRecord, large: boolean, ctx: ContextMap, 
 	const rkey = get_record_key(uri);
 
 	// Look up DID to see if this repo is archived
-	const archive = ctx.get(did);
+	const archive = ctx.archives.get(did);
 
 	if (ns === 'app.bsky.feed.post') {
 		if (archive) {
 			const post = archive.records.posts.get(rkey);
 
 			if (post !== undefined) {
-				return <EmbedPost uri={uri} record={post} large={large} ctx={ctx} path={path} />;
+				return <EmbedPost uri={uri} record={post} large={large} />;
 			}
 		}
 
-		return <EmbedNotFound uri={uri} ctx={ctx} />;
+		return <EmbedNotFound uri={uri} />;
 	}
 
 	if (ns === 'app.bsky.feed.generator') {
@@ -115,11 +106,11 @@ function render_record(record: EmbeddedRecord, large: boolean, ctx: ContextMap, 
 			const feed = archive.records.feeds.get(rkey);
 
 			if (feed !== undefined) {
-				return <EmbedFeed record={feed} archive={archive} path={path} />;
+				return <EmbedFeed record={feed} archive={archive} />;
 			}
 		}
 
-		return <EmbedNotFound uri={uri} ctx={ctx} />;
+		return <EmbedNotFound uri={uri} />;
 	}
 
 	if (ns === 'app.bsky.graph.list') {
@@ -127,11 +118,11 @@ function render_record(record: EmbeddedRecord, large: boolean, ctx: ContextMap, 
 			const list = archive.records.lists.get(rkey);
 
 			if (list !== undefined) {
-				return <EmbedList record={list} archive={archive} path={path} />;
+				return <EmbedList record={list} archive={archive} />;
 			}
 		}
 
-		return <EmbedNotFound uri={uri} ctx={ctx} />;
+		return <EmbedNotFound uri={uri} />;
 	}
 
 	return null;

@@ -19,14 +19,15 @@ import { target } from '../utils/controller.ts';
 import { assert, create_iterable_reader, iterate_stream } from '../utils/misc.ts';
 import { untar, write_tar_entry } from '../utils/tar.ts';
 
-import { get_blob_str, render_page, type ContextData, type ContextMap } from '../templates/context.ts';
-import { chunked } from '../templates/utils/misc.ts';
 import {
-	create_posts_graph,
-	type AllPostsMap,
-	type PostGraphMap,
-	type QuotesMap,
-} from '../templates/utils/posts.ts';
+	get_blob_str,
+	render_page,
+	type BaseContext,
+	type ContextData,
+	type RenderPageOptions,
+} from '../templates/context.ts';
+import { chunked } from '../templates/utils/misc.ts';
+import { create_posts_graph } from '../templates/utils/posts.ts';
 import {
 	get_tid_segment,
 	make_bsky_post_aturi,
@@ -150,7 +151,7 @@ class GenerateArchiveForm extends HTMLElement {
 		}
 	}
 
-	async copy_all_blobs(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: ContextMap) {
+	async copy_all_blobs(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
 		const $status = this.status.get()!;
 		signal.throwIfAborted();
 		$status.textContent = `Copying media files`;
@@ -158,7 +159,7 @@ class GenerateArchiveForm extends HTMLElement {
 		let log = true;
 		let count = 0;
 
-		for (const [did, archive] of ctx) {
+		for (const [did, archive] of ctx.archives) {
 			for (const blob of archive.archives) {
 				const stream = blob.stream();
 				const reader = create_iterable_reader(iterate_stream(stream));
@@ -188,15 +189,10 @@ class GenerateArchiveForm extends HTMLElement {
 		}
 	}
 
-	async render_profile_pages(
-		signal: AbortSignal,
-		writable: FileSystemWritableFileStream,
-		ctx: ContextMap,
-		graph: PostGraphMap,
-	) {
+	async render_profile_pages(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
 		signal.throwIfAborted();
 
-		for (const [did, archive] of ctx) {
+		for (const [did, archive] of ctx.archives) {
 			const did_posts = new Map();
 			for (const [rkey, post] of archive.records.posts) {
 				did_posts.set(make_bsky_post_aturi(did, rkey), post);
@@ -270,41 +266,27 @@ class GenerateArchiveForm extends HTMLElement {
 				const page = pages[i];
 
 				const path = `profile/${sanitize_did(archive.profile.did)}/${type}/${i + 1}.html`;
-				await writable.write(
-					write_tar_entry({
-						filename: path,
-						data: render_page(
-							ProfilePage({
-								type: type,
-								current_page: i + 1,
-								total_pages: ilen,
-								posts: page,
-								path: `/${path}`,
-								ctx: ctx,
-								graph: graph,
-								profile_archive: archive,
-								post_counts: post_counts,
-							}),
-						),
+				await write_page(writable, ctx, path, () =>
+					ProfilePage({
+						type: type,
+						current_page: i + 1,
+						total_pages: ilen,
+						posts: page,
+						profile_archive: archive,
+						post_counts: post_counts,
 					}),
 				);
 			}
 		}
 	}
 
-	async render_timeline_pages(
-		signal: AbortSignal,
-		writable: FileSystemWritableFileStream,
-		ctx: ContextMap,
-		graph: PostGraphMap,
-		posts: AllPostsMap,
-	) {
+	async render_timeline_pages(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
 		// Render timelines
 		{
 			signal.throwIfAborted();
 
 			// Collect all [uri, post] pairs into an array
-			const post_tuples = [...posts];
+			const post_tuples = [...ctx.posts];
 
 			// Sort newest-first by createdAt
 			{
@@ -380,20 +362,12 @@ class GenerateArchiveForm extends HTMLElement {
 				const page = pages[i];
 
 				const path = `timeline/${type}/${i + 1}.html`;
-				await writable.write(
-					write_tar_entry({
-						filename: path,
-						data: render_page(
-							TimelinePage({
-								type: type,
-								current_page: i + 1,
-								total_pages: ilen,
-								posts: page,
-								path: `/${path}`,
-								ctx: ctx,
-								graph: graph,
-							}),
-						),
+				await write_page(writable, ctx, path, () =>
+					TimelinePage({
+						type: type,
+						current_page: i + 1,
+						total_pages: ilen,
+						posts: page,
 					}),
 				);
 			}
@@ -500,7 +474,6 @@ class GenerateArchiveForm extends HTMLElement {
 			}
 
 			const handles = did.alsoKnownAs?.filter((uri) => uri.startsWith('at://')).map((uri) => uri.slice(5));
-			const sanitized_did = sanitize_did(did.id as At.DID);
 
 			const basic_profile: AppBskyActorDefs.ProfileViewBasic = {
 				did: did.id as At.DID,
@@ -535,9 +508,7 @@ class GenerateArchiveForm extends HTMLElement {
 				existing.archives.push(archive);
 			} else {
 				ctx.set(did.id as At.DID, {
-					posts_dir: `/posts/${sanitized_did}`,
-					blob_dir: `/blobs/${sanitized_did}`,
-					asset_dir: `/assets`, // assets are shared
+					blob_dir: `/blobs/${sanitize_did(did.id as At.DID)}`,
 					records: {
 						feeds: feeds,
 						lists: lists,
@@ -604,29 +575,21 @@ class GenerateArchiveForm extends HTMLElement {
 		);
 	}
 
-	async render_other_pages(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: ContextMap) {
+	async render_other_pages(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
 		signal.throwIfAborted();
 
 		const path = `index.html`;
-		await writable.write(
-			write_tar_entry({
-				filename: path,
-				data: render_page(WelcomePage({ ctx: ctx, path: `/${path}` })),
-			}),
-		);
+		await write_page(writable, ctx, path, () => WelcomePage());
 	}
 
 	async render_individual_threads(
 		signal: AbortSignal,
 		writable: FileSystemWritableFileStream,
-		ctx: ContextMap,
-		graph: PostGraphMap,
-		posts: AllPostsMap,
-		quotes: QuotesMap,
+		ctx: BaseContext,
 	) {
 		signal.throwIfAborted();
 
-		for (const [did, archive] of ctx) {
+		for (const [did, archive] of ctx.archives) {
 			const sanitized_did = sanitize_did(did);
 
 			for (const [rkey, post] of archive.records.posts) {
@@ -634,37 +597,20 @@ class GenerateArchiveForm extends HTMLElement {
 				const uri = make_bsky_post_aturi(did, rkey);
 
 				const path = `posts/${sanitized_did}/${segment}.html`;
-				await writable.write(
-					write_tar_entry({
-						filename: path,
-						data: render_page(
-							ThreadPage({
-								uri: uri,
-								post: post,
-								ctx: ctx,
-								graph: graph,
-								posts: posts,
-								quotes: quotes,
-								path: `/${path}`,
-							}),
-						),
+				await write_page(writable, ctx, path, () =>
+					ThreadPage({
+						uri: uri,
+						post: post,
 					}),
 				);
 			}
 		}
 	}
 
-	async render_quote_pages(
-		signal: AbortSignal,
-		writable: FileSystemWritableFileStream,
-		ctx: ContextMap,
-		graph: PostGraphMap,
-		posts: AllPostsMap,
-		quotes: QuotesMap,
-	) {
+	async render_quote_pages(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
 		signal.throwIfAborted();
 
-		for (const [uri, quote_uris] of quotes) {
+		for (const [uri, quote_uris] of ctx.quotes) {
 			const pages = chunked(quote_uris, 50);
 
 			// Push an empty page
@@ -676,38 +622,24 @@ class GenerateArchiveForm extends HTMLElement {
 				const page = pages[i];
 
 				const path = `quotes/${uri_to_postref(uri)}/${i + 1}.html`;
-				await writable.write(
-					write_tar_entry({
-						filename: path,
-						data: render_page(
-							QuotePage({
-								uri: uri,
-								quote_uris: page,
-								total_quotes: quote_uris.length,
-								current_page: i + 1,
-								total_pages: ilen,
-								ctx: ctx,
-								graph: graph,
-								posts: posts,
-								path: `/${path}`,
-							}),
-						),
+				await write_page(writable, ctx, path, () =>
+					QuotePage({
+						uri: uri,
+						quote_uris: page,
+						total_quotes: quote_uris.length,
+						current_page: i + 1,
+						total_pages: ilen,
 					}),
 				);
 			}
 		}
 	}
 
-	async render_search_page(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: ContextMap) {
+	async render_search_page(signal: AbortSignal, writable: FileSystemWritableFileStream, ctx: BaseContext) {
 		signal.throwIfAborted();
 
 		const path = `search.html`;
-		await writable.write(
-			write_tar_entry({
-				filename: path,
-				data: render_page(SearchPage({ ctx: ctx, path: `/${path}` })),
-			}),
-		);
+		await write_page(writable, ctx, path, () => SearchPage());
 	}
 
 	async generate_archive(
@@ -720,30 +652,30 @@ class GenerateArchiveForm extends HTMLElement {
 
 		// 1. Retrieve posts from the archive
 		$status.textContent = `Reading archives...`;
-		const ctx = await this.create_context_map(signal, archives);
+		const accounts = await this.create_context_map(signal, archives);
 
 		// 2. Generate pages
 		const writable = await fd.createWritable({ keepExistingData: false });
 
 		try {
 			// set up context for rendering pages
-			const { graph, posts, quotes } = create_posts_graph(ctx);
+			const ctx: BaseContext = { archives: accounts, ...create_posts_graph(accounts) };
 
 			// render individual threads (separate)
 			$status.textContent = `Rendering threads`;
-			await this.render_individual_threads(signal, writable, ctx, graph, posts, quotes);
+			await this.render_individual_threads(signal, writable, ctx);
 
 			// render quotes (separate)
 			$status.textContent = `Rendering quotes`;
-			await this.render_quote_pages(signal, writable, ctx, graph, posts, quotes);
+			await this.render_quote_pages(signal, writable, ctx);
 
 			// render individual profiles (separate)
 			$status.textContent = `Rendering profiles`;
-			await this.render_profile_pages(signal, writable, ctx, graph);
+			await this.render_profile_pages(signal, writable, ctx);
 
 			// render timelines (combined)
 			$status.textContent = `Rendering timelines`;
-			await this.render_timeline_pages(signal, writable, ctx, graph, posts);
+			await this.render_timeline_pages(signal, writable, ctx);
 
 			// render search page (combined)
 			$status.textContent = `Writing search page`;
@@ -775,6 +707,17 @@ class GenerateArchiveForm extends HTMLElement {
 }
 
 customElements.define('generate-archive-form', GenerateArchiveForm);
+
+async function write_page(
+	writable: FileSystemWritableFileStream,
+	ctx: BaseContext,
+	path: string,
+	render: RenderPageOptions['render'],
+) {
+	const data = render_page({ context: { ...ctx, path: `/${path}` }, render: render });
+
+	await writable.write(write_tar_entry({ filename: path, data: data }));
+}
 
 function merge_records<T>(target: Map<string, T>, source: Map<string, T>, overwrite: boolean) {
 	for (const [rkey, record] of source) {

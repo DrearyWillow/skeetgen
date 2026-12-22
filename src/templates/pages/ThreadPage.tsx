@@ -3,11 +3,9 @@
 import { repeat, type JSXNode } from '@intrnl/jsx-to-string';
 
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
-import type { ContextMap } from '../context.ts';
 import type { ContextData } from '../context.ts';
-import type { AllPostsMap, PostGraphMap, QuotesMap } from '../utils/posts.ts';
 
-import { get_blob_str } from '../context.ts';
+import { get_page_context, get_blob_str } from '../context.ts';
 import {
 	get_blob_url,
 	get_bsky_app_url,
@@ -40,16 +38,12 @@ const enum ExternalReply {
 export interface ThreadPageProps {
 	uri: At.Uri;
 	post: AppBskyFeedPost.Record;
-	ctx: ContextMap;
-	graph: PostGraphMap;
-	posts: AllPostsMap;
-	quotes: QuotesMap;
-	path: string;
 }
 
-export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: ThreadPageProps) {
+export function ThreadPage({ uri, post }: ThreadPageProps) {
+	const { archives, graph, posts, quotes } = get_page_context();
 	const did = get_repo_id(uri) as At.DID;
-	const archive = ctx.get(did) as ContextData;
+	const archive = archives.get(did) as ContextData;
 	const uri_quotes = quotes.get(uri) || [];
 
 	let top_uri = uri;
@@ -114,14 +108,14 @@ export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: Threa
 				if (!is_ancestor_overflowing) top_uri = parent_uri;
 				const repo = get_repo_id(parent_uri);
 
-				reply_state = ctx.has(repo) ? ExternalReply.SAME_USER : ExternalReply.YES;
+				reply_state = archives.has(repo) ? ExternalReply.SAME_USER : ExternalReply.YES;
 			}
 
 			{
 				const reply_root_uri = reply.root.uri;
 				const repo = get_repo_id(reply_root_uri);
 
-				if (ctx.has(repo) && posts.has(reply_root_uri)) {
+				if (archives.has(repo) && posts.has(reply_root_uri)) {
 					root_uri = reply_root_uri;
 				}
 			}
@@ -131,9 +125,7 @@ export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: Threa
 	return (
 		<Page
 			title={`${archive.profile.displayName || `@${archive.profile.handle}`}: "${post.text}"`}
-			head={get_embed_head(archive, post, path)}
-			ctx={ctx}
-			path={path}
+			head={get_embed_head(archive, post)}
 		>
 			{ancestors.length > 0 || reply_state !== ExternalReply.NO ? (
 				<details class="ThreadAncestors">
@@ -153,7 +145,7 @@ export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: Threa
 								</div>
 								<div class="ThreadCut__main">
 									{is_ancestor_overflowing ? (
-										<a href={get_post_url(top_uri, ctx, path)} class="Link">
+										<a href={get_post_url(top_uri)} class="Link">
 											View parent reply
 										</a>
 									) : (
@@ -178,7 +170,7 @@ export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: Threa
 												) : null}
 
 												{root_uri ? (
-													<a href={get_post_url(root_uri, ctx, path)} class="Link">
+													<a href={get_post_url(root_uri)} class="Link">
 														view root post
 													</a>
 												) : null}
@@ -196,24 +188,18 @@ export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: Threa
 								always_show_replies={false}
 								has_prev={true}
 								has_next={true}
-								ctx={ctx}
-								path={path}
-								graph={graph}
 							/>
 						))}
 					</div>
 				</details>
 			) : null}
 
-			<PermalinkPost post={post} ctx={ctx} archive={archive} path={path} />
+			<PermalinkPost post={post} archive={archive} />
 
 			{uri_quotes.length > 0 ? (
 				<div class="ThreadPage__quoteContainer">
 					<hr />
-					<a
-						href={get_relative_url(`/quotes/${uri_to_postref(uri)}/1.html`, path)}
-						class="ThreadPage__quoteInfo"
-					>
+					<a href={get_relative_url(`/quotes/${uri_to_postref(uri)}/1.html`)} class="ThreadPage__quoteInfo">
 						<span class="ThreadPage__quoteCount">{format_long(uri_quotes.length)}</span>
 						<span>{uri_quotes.length === 1 ? `quote` : `quotes`}</span>
 					</a>
@@ -224,24 +210,14 @@ export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: Threa
 
 			<div class="ThreadPage__descendants">
 				{repeat(children, ([child_uri, child_post]) => (
-					<ReplyTree
-						uri={child_uri}
-						post={child_post}
-						depth={0}
-						has_next={false}
-						ctx={ctx}
-						archive={archive}
-						path={path}
-						graph={graph}
-						posts={posts}
-					/>
+					<ReplyTree uri={child_uri} post={child_post} depth={0} has_next={false} archive={archive} />
 				))}
 			</div>
 		</Page>
 	);
 }
 
-function get_embed_head(archive: ContextData, post: AppBskyFeedPost.Record, path: string): JSXNode {
+function get_embed_head(archive: ContextData, post: AppBskyFeedPost.Record): JSXNode {
 	const nodes: JSXNode = [];
 
 	const embed = post.embed as ExtendedEmbed;
@@ -293,7 +269,7 @@ function get_embed_head(archive: ContextData, post: AppBskyFeedPost.Record, path
 
 		if (images !== undefined) {
 			const img = images[0];
-			const url = get_blob_url(get_blob_str(img.image), archive, path);
+			const url = get_blob_url(get_blob_str(img.image), archive);
 
 			nodes.push(
 				<>
@@ -304,7 +280,7 @@ function get_embed_head(archive: ContextData, post: AppBskyFeedPost.Record, path
 		}
 
 		if (video !== undefined) {
-			const url = get_blob_url(get_blob_str(video.video), archive, path);
+			const url = get_blob_url(get_blob_str(video.video), archive);
 
 			nodes.push(
 				<>

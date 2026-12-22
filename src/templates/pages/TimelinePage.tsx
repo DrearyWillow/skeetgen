@@ -7,8 +7,6 @@ import { create_timeline_slices, type PostTuple } from '../utils/timeline.ts';
 
 import FeedPost from '../components/FeedPost.tsx';
 import Page from '../components/Page.tsx';
-import type { ContextMap } from '../context.ts';
-import type { PostGraphMap } from '../utils/posts.ts';
 
 export type TimelineType = 'posts' | 'with_replies' | 'media' | 'videos';
 export type TimelineTypeRecord = Record<TimelineType, number>;
@@ -18,9 +16,6 @@ export interface TimelinePageProps {
 	current_page: number;
 	total_pages: number;
 	posts: PostTuple[];
-	ctx: ContextMap;
-	path: string;
-	graph: PostGraphMap;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -30,27 +25,19 @@ const TYPE_LABELS: Record<string, string> = {
 	videos: 'Videos',
 };
 
-export function TimelinePage({
-	type,
-	current_page,
-	total_pages,
-	posts,
-	ctx,
-	path,
-	graph,
-}: TimelinePageProps) {
+export function TimelinePage({ type, current_page, total_pages, posts }: TimelinePageProps) {
 	const label = TYPE_LABELS[type] ?? type;
 	const slices = create_timeline_slices(posts);
 
 	const pagination = create_pagination(current_page, total_pages);
 
 	return (
-		<Page title={`Timeline - ${label} (page ${current_page})`} ctx={ctx} path={path}>
+		<Page title={`Timeline - ${label} (page ${current_page})`}>
 			<div class="Filters">
-				<FilterButton type="posts" active={type === 'posts'} path={path} />
-				<FilterButton type="with_replies" active={type === 'with_replies'} path={path} />
-				<FilterButton type="media" active={type === 'media'} path={path} />
-				<FilterButton type="videos" active={type === 'videos'} path={path} />
+				<FilterButton type="posts" active={type === 'posts'} />
+				<FilterButton type="with_replies" active={type === 'with_replies'} />
+				<FilterButton type="media" active={type === 'media'} />
+				<FilterButton type="videos" active={type === 'videos'} />
 			</div>
 
 			<hr />
@@ -69,9 +56,6 @@ export function TimelinePage({
 										has_prev={idx !== 0}
 										has_next={idx !== arr.length - 1}
 										always_show_replies={true}
-										ctx={ctx}
-										path={path}
-										graph={graph}
 									/>
 								);
 							})}
@@ -86,7 +70,7 @@ export function TimelinePage({
 						return (
 							<a
 								aria-label={`Go to page ${val}`}
-								href={get_relative_url(`/timeline/${type}/${val}.html`, path)}
+								href={get_relative_url(`/timeline/${type}/${val}.html`)}
 								class={
 									'Interactive TimelinePage__page Interactive--primary' +
 									(val === current_page ? ' TimelinePage__page--active' : '')
@@ -103,9 +87,7 @@ export function TimelinePage({
 						return (
 							<a
 								title={!disabled ? `Go to previous page` : undefined}
-								href={
-									!disabled ? get_relative_url(`/timeline/${type}/${current_page - 1}.html`, path) : undefined
-								}
+								href={!disabled ? get_relative_url(`/timeline/${type}/${current_page - 1}.html`) : undefined}
 								class={
 									'TimelinePage__page' +
 									(!disabled ? ' Interactive Interactive--primary' : ' TimelinePage__page--disabled')
@@ -124,9 +106,7 @@ export function TimelinePage({
 						return (
 							<a
 								title={!disabled ? `Go to next page` : undefined}
-								href={
-									!disabled ? get_relative_url(`/timeline/${type}/${current_page + 1}.html`, path) : undefined
-								}
+								href={!disabled ? get_relative_url(`/timeline/${type}/${current_page + 1}.html`) : undefined}
 								class={
 									'TimelinePage__page' +
 									(!disabled ? ' Interactive Interactive--primary' : ' TimelinePage__page--disabled')
@@ -159,7 +139,7 @@ export function TimelinePage({
 				})}
 			</div>
 
-			<script src={get_asset_url('page-input.js', ctx, path)}></script>
+			<script src={get_asset_url('page-input.js')}></script>
 		</Page>
 	);
 }
@@ -167,13 +147,12 @@ export function TimelinePage({
 interface FilterButtonProps {
 	type: TimelineType;
 	active: boolean;
-	path: string;
 }
 
-function FilterButton({ active, type, path }: FilterButtonProps) {
+function FilterButton({ active, type }: FilterButtonProps) {
 	return (
 		<a
-			href={get_relative_url(`/timeline/${type}/1.html`, path)}
+			href={get_relative_url(`/timeline/${type}/1.html`)}
 			class={'Interactive Interactive--primary Filter' + (active ? ' Filter--active' : '')}
 		>
 			{TYPE_LABELS[type] ?? type}
