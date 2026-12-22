@@ -96,10 +96,6 @@ export function SearchPage() {
 				const alt = alt_parts.join(' ');
 				const reply_to = post.reply ? get_repo_id(post.reply.parent.uri) : '';
 
-				if (!text && !alt) {
-					continue;
-				}
-
 				const postref = `${sanitize_did(did)}/${get_tid_segment(rkey)}`;
 				entries.push([postref, text, is_ts_valid ? ts : 0, flag, alt, profile, reply_to, get_links(post)]);
 			}

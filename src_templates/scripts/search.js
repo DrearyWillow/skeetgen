@@ -154,7 +154,7 @@ const authors = new Map();
 			h('a', { href: `posts/${ref}.html`, class: 'SearchItem__timestamp' }, [
 				text(ts === 0 ? 'N/A' : abs_with_time.format(ts)),
 			]),
-			h('p', { class: 'SearchItem__body' }, [text(post_text)]),
+			post_text !== '' && h('p', { class: 'SearchItem__body' }, [text(post_text)]),
 			(flags & HAS_EMBED_IMAGE) !== 0 && h('p', { class: 'SearchItem__accessory' }, text('[image]')),
 			(flags & HAS_EMBED_VIDEO) !== 0 && h('p', { class: 'SearchItem__accessory' }, text('[video]')),
 			alt !== '' && h('p', { class: 'SearchItem__alt' }, text(`Alt: ${alt}`)),
