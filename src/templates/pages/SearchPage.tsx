@@ -116,7 +116,7 @@ export function SearchPage() {
 			<div hidden>
 				<script id="search-json" type="application/json">
 					{/* I'm gonna pull what's referred to as a "gamer move" */}
-					{html(JSON.stringify(entries).replaceAll('</script>', '<\\/script>'))}
+					{html(JSON.stringify(entries).replaceAll('<', '\\u003c'))}
 				</script>
 
 				<script src={get_asset_url('search.js')}></script>
