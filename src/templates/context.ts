@@ -28,6 +28,9 @@ export interface ContextData {
 	profile: AppBskyActorDefs.ProfileViewBasic;
 
 	archives: Blob[];
+
+	/** Repository revision of the newest export for this account, these sort chronologically */
+	rev: string;
 }
 
 export type ContextMap = Map<At.DID, ContextData>;

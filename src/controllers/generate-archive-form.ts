@@ -2,6 +2,7 @@ import { showSaveFilePicker, type FileSystemFileHandle } from 'native-file-syste
 
 import type { DidDocument } from '@mary/bluesky-client';
 import type {
+	AppBskyActorDefs,
 	AppBskyActorProfile,
 	AppBskyFeedGenerator,
 	AppBskyFeedPost,
@@ -413,6 +414,7 @@ class GenerateArchiveForm extends HTMLElement {
 			const threadgates = new Map<string, AppBskyFeedThreadgate.Record>();
 			let car_buf: Uint8Array | undefined;
 			let did_buf: Uint8Array | undefined;
+			let rev: string;
 
 			// Grab the DID document and repository CAR from the archive.
 			{
@@ -473,6 +475,7 @@ class GenerateArchiveForm extends HTMLElement {
 				signal.throwIfAborted();
 
 				const commit = read_obj(blockmap, root_cid) as Commit;
+				rev = commit.rev;
 
 				for (const { key, cid } of walk_entries(blockmap, commit.data)) {
 					const [collection, rkey] = key.split('/');
@@ -499,14 +502,36 @@ class GenerateArchiveForm extends HTMLElement {
 			const handles = did.alsoKnownAs?.filter((uri) => uri.startsWith('at://')).map((uri) => uri.slice(5));
 			const sanitized_did = sanitize_did(did.id as At.DID);
 
+			const basic_profile: AppBskyActorDefs.ProfileViewBasic = {
+				did: did.id as At.DID,
+				handle: handles && handles.length > 0 ? handles[0] : 'handle.invalid',
+				displayName: profile?.displayName?.trim(),
+				avatar: profile?.avatar && get_blob_str(profile?.avatar),
+			};
+
 			const existing = ctx.get(did.id as At.DID);
 
 			if (existing !== undefined) {
-				for (const [rkey, record] of posts) existing.records.posts.set(rkey, record);
-				for (const [rkey, record] of feeds) existing.records.feeds.set(rkey, record);
-				for (const [rkey, record] of lists) existing.records.lists.set(rkey, record);
-				for (const [rkey, record] of threadgates) existing.records.threadgates.set(rkey, record);
-				if (profile !== undefined) existing.records.profile = profile;
+				// Multiple exports of the same account, the newest one wins no matter
+				// which order they were picked in.
+				const is_newer = rev > existing.rev;
+
+				merge_records(existing.records.posts, posts, is_newer);
+				merge_records(existing.records.feeds, feeds, is_newer);
+				merge_records(existing.records.lists, lists, is_newer);
+				merge_records(existing.records.threadgates, threadgates, is_newer);
+
+				if (is_newer) {
+					existing.rev = rev;
+					existing.profile.handle = basic_profile.handle;
+				}
+
+				if (profile !== undefined && (is_newer || existing.records.profile === undefined)) {
+					existing.records.profile = profile;
+					existing.profile.displayName = basic_profile.displayName;
+					existing.profile.avatar = basic_profile.avatar;
+				}
+
 				existing.archives.push(archive);
 			} else {
 				ctx.set(did.id as At.DID, {
@@ -521,12 +546,8 @@ class GenerateArchiveForm extends HTMLElement {
 						profile: profile,
 					},
 					archives: [archive],
-					profile: {
-						did: did.id as At.DID,
-						handle: handles && handles.length > 0 ? handles[0] : 'handle.invalid',
-						displayName: profile?.displayName?.trim(),
-						avatar: profile?.avatar && get_blob_str(profile?.avatar),
-					},
+					rev: rev,
+					profile: basic_profile,
 				});
 			}
 
@@ -754,6 +775,14 @@ class GenerateArchiveForm extends HTMLElement {
 }
 
 customElements.define('generate-archive-form', GenerateArchiveForm);
+
+function merge_records<T>(target: Map<string, T>, source: Map<string, T>, overwrite: boolean) {
+	for (const [rkey, record] of source) {
+		if (overwrite || !target.has(rkey)) {
+			target.set(rkey, record);
+		}
+	}
+}
 
 type BlockMap = Map<string, Uint8Array>;
 
