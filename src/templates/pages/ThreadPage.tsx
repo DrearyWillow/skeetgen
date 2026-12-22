@@ -26,6 +26,8 @@ import {
 
 import type { EmbeddedImage, EmbeddedRecord, EmbeddedVideo, ExtendedEmbed } from '../utils/embed.ts';
 
+import type { PostTuple } from '../utils/timeline.ts';
+
 import FeedPost from '../components/FeedPost.tsx';
 import MissingReply from '../components/MissingReply.tsx';
 import Page from '../components/Page.tsx';
@@ -60,11 +62,11 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 	let top_uri = uri;
 	let top_post = post;
 
-	let ancestors: [uri: At.Uri, post: AppBskyFeedPost.Record][] = [];
+	let ancestors: PostTuple[] = [];
 	const children = get_replies(uri);
 
 	let reply_state = ExternalReply.NO;
-	let root_uri: At.Uri | undefined;
+	let root: PostTuple | undefined;
 	let is_ancestor_overflowing = false;
 
 	{
@@ -112,13 +114,17 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 						: ExternalReply.YES;
 			}
 
+			// Show the root as well if we can't get all the way up to it
 			{
-				const reply_root_uri = reply.root.uri;
+				const root_uri = reply.root.uri;
+				const root_post = get_post(root_uri);
 
-				if (get_post(reply_root_uri) !== undefined) {
-					root_uri = reply_root_uri;
+				if (root_post !== undefined) {
+					root = [root_uri, root_post];
 				}
 			}
+		} else {
+			is_ancestor_overflowing = false;
 		}
 	}
 
@@ -128,7 +134,7 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 			head={get_embed_head(archive, post)}
 		>
 			{ancestors.length > 0 || reply_state !== ExternalReply.NO ? (
-				<details class="ThreadAncestors">
+				<details class="ThreadAncestors" open>
 					<summary class="Interactive ThreadAncestors__header">
 						<svg class="ThreadAncestors__accordionIcon" viewBox="0 0 24 24">
 							<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
@@ -138,6 +144,8 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 					</summary>
 
 					<div class="ThreadAncestors__list">
+						{root !== undefined ? render_ancestor(root) : null}
+
 						{is_ancestor_overflowing || reply_state !== ExternalReply.NO ? (
 							<div class="ThreadCut">
 								<div class="ThreadCut__aside">
@@ -152,69 +160,24 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 										<>
 											<p class="ThreadCut__headerText">
 												{reply_state === ExternalReply.SAME_USER
-													? `This post has been deleted`
+													? `Deleted reply`
 													: reply_state === ExternalReply.GONE
-														? `The post below is a reply to a post that's no longer available`
-														: `The post below is a reply to another user`}
+														? `Reply that's no longer available`
+														: `Reply by another user`}
 											</p>
 
-											<div class="ThreadCut__actions">
-												{reply_state === ExternalReply.YES ? (
-													<a href={get_bsky_app_url(top_uri)} target="_blank" class="Link">
-														view in bsky.app
-													</a>
-												) : null}
-
-												{reply_state === ExternalReply.YES && root_uri ? (
-													<span aria-hidden="true" class="ThreadCut__actionSeparator">
-														|
-													</span>
-												) : null}
-
-												{root_uri ? (
-													<a href={get_post_url(root_uri)} class="Link">
-														view root post
-													</a>
-												) : null}
-											</div>
+											{reply_state === ExternalReply.YES ? (
+												<a href={get_bsky_app_url(top_uri)} target="_blank" class="Link">
+													view in bsky.app
+												</a>
+											) : null}
 										</>
 									)}
 								</div>
 							</div>
 						) : null}
 
-						{repeat(ancestors, ([parent_uri, parent_post]) => {
-							const node = (
-								<FeedPost
-									uri={parent_uri}
-									post={parent_post}
-									always_show_replies={false}
-									has_prev={true}
-									has_next={true}
-								/>
-							);
-
-							if (!is_outsider(get_post_archive(parent_uri) as ContextData)) {
-								return node;
-							}
-
-							return (
-								<>
-									<div class="Outside">{node}</div>
-									<div class="ThreadCut OutsideHidden">
-										<div class="ThreadCut__aside">
-											<div class="ThreadCut__line"></div>
-										</div>
-										<div class="ThreadCut__main">
-											<p class="ThreadCut__headerText">Post by another user</p>
-											<a href={get_bsky_app_url(parent_uri)} target="_blank" class="Link">
-												view in bsky.app
-											</a>
-										</div>
-									</div>
-								</>
-							);
-						})}
+						{repeat(ancestors, render_ancestor)}
 					</div>
 				</details>
 			) : null}
@@ -242,6 +205,39 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 				))}
 			</div>
 		</Page>
+	);
+}
+
+function render_ancestor([parent_uri, parent_post]: PostTuple) {
+	const node = (
+		<FeedPost
+			uri={parent_uri}
+			post={parent_post}
+			always_show_replies={false}
+			has_prev={true}
+			has_next={true}
+		/>
+	);
+
+	if (!is_outsider(get_post_archive(parent_uri) as ContextData)) {
+		return node;
+	}
+
+	return (
+		<>
+			<div class="Outside">{node}</div>
+			<div class="ThreadCut OutsideHidden">
+				<div class="ThreadCut__aside">
+					<div class="ThreadCut__line"></div>
+				</div>
+				<div class="ThreadCut__main">
+					<p class="ThreadCut__headerText">Post by another user</p>
+					<a href={get_bsky_app_url(parent_uri)} target="_blank" class="Link">
+						view in bsky.app
+					</a>
+				</div>
+			</div>
+		</>
 	);
 }
 
