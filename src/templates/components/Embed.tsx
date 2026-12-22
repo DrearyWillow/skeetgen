@@ -1,4 +1,4 @@
-import { get_page_context } from '../context.ts';
+import { get_page_context, get_post_archive, is_outsider } from '../context.ts';
 import type { At } from '@mary/bluesky-client/lexicons';
 import { get_collection_ns, get_record_key, get_repo_id } from '../utils/url.ts';
 
@@ -71,14 +71,14 @@ function Embed({ embed, large, archive }: EmbedProps) {
 			{video ? <EmbedVideo video={video} is_bordered={true} archive={archive} /> : null}
 			{/* TODO: alt text link chips */}
 			{/* {(images || video) && large ? <EmbedAltText video={video} images={images}  /> : null} */}
-			{record ? render_record(record, large) : null}
+			{record ? render_record(record, large, archive) : null}
 		</div>
 	);
 }
 
 export default Embed;
 
-function render_record(record: EmbeddedRecord, large: boolean) {
+function render_record(record: EmbeddedRecord, large: boolean, embedder: ContextData) {
 	const ctx = get_page_context();
 	const uri = record.uri;
 
@@ -90,12 +90,12 @@ function render_record(record: EmbeddedRecord, large: boolean) {
 	const archive = ctx.archives.get(did);
 
 	if (ns === 'app.bsky.feed.post') {
-		if (archive) {
-			const post = archive.records.posts.get(rkey);
+		// Quotes by outsiders were saved along with them
+		const post_archive = is_outsider(embedder) ? get_post_archive(did, rkey) : archive;
+		const post = post_archive?.records.posts.get(rkey);
 
-			if (post !== undefined) {
-				return <EmbedPost uri={uri} record={post} large={large} />;
-			}
+		if (post !== undefined) {
+			return <EmbedPost uri={uri} record={post} large={large} />;
 		}
 
 		return <EmbedNotFound uri={uri} />;

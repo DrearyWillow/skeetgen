@@ -7,6 +7,7 @@ import type {
 	AppBskyActorProfile,
 	AppBskyFeedGenerator,
 	AppBskyFeedPost,
+	AppBskyFeedRepost,
 	AppBskyFeedThreadgate,
 	AppBskyGraphList,
 	At,
@@ -18,6 +19,7 @@ import { CID } from 'multiformats/cid';
 
 import { target } from '../utils/controller.ts';
 import { assert, create_iterable_reader, iterate_stream } from '../utils/misc.ts';
+import type { SavedReposts } from '../utils/reposts.ts';
 import { untar, write_tar_entry } from '../utils/tar.ts';
 
 import {
@@ -27,14 +29,16 @@ import {
 	type ContextData,
 	type RenderPageOptions,
 } from '../templates/context.ts';
+import { create_outsiders, create_repost_slices } from '../templates/utils/reposts.ts';
 import { chunked } from '../templates/utils/misc.ts';
 import { create_posts_graph } from '../templates/utils/posts.ts';
 import {
 	create_timeline_slices,
 	create_timelines,
 	paginate_slices,
-	TIMELINE_TYPES,
+	POST_TIMELINE_TYPES,
 	type PostTuple,
+	type TimelineSlice,
 	type TimelineType,
 } from '../templates/utils/timeline.ts';
 import {
@@ -165,6 +169,10 @@ class GenerateArchiveForm extends HTMLElement {
 		let log = true;
 		let count = 0;
 
+		// The same file can come up more than once, in several exports of an account
+		// or if more than one person reposted it.
+		const copied = new Set<string>();
+
 		for (const [did, archive] of ctx.archives) {
 			for (const blob of archive.archives) {
 				const stream = blob.stream();
@@ -173,12 +181,18 @@ class GenerateArchiveForm extends HTMLElement {
 				for await (const entry of untar(reader)) {
 					signal.throwIfAborted();
 
-					if (entry.name.startsWith('blobs/')) {
+					// Files from reposts are already grouped by who they belong to
+					const filename = entry.name.startsWith('blobs/')
+						? entry.name.replace('blobs/', `blobs/${sanitize_did(did)}/`)
+						: entry.name.startsWith('repost_blobs/')
+							? entry.name.replace('repost_blobs/', 'blobs/')
+							: undefined;
+
+					if (filename !== undefined && !copied.has(filename)) {
 						const buffer = new Uint8Array(entry.size);
 
+						copied.add(filename);
 						await entry.read(buffer);
-						const sanitized_did = sanitize_did(did);
-						const filename = entry.name.replace('blobs/', `blobs/${sanitized_did}/`);
 						await writable.write(write_tar_entry({ filename: filename, data: buffer }));
 
 						count++;
@@ -206,16 +220,28 @@ class GenerateArchiveForm extends HTMLElement {
 
 			const timelines = create_timelines(posts);
 
+			const reposts = create_repost_slices([archive], ctx.archives, ctx.outsiders);
+
 			const post_counts: Record<TimelineType, number> = {
 				posts: timelines.posts.length,
 				with_replies: timelines.with_replies.length,
 				media: timelines.media.length,
 				videos: timelines.videos.length,
+				reposts: reposts.length,
 			};
 
-			for (const type of TIMELINE_TYPES) {
+			const slices: [TimelineType, TimelineSlice[]][] = POST_TIMELINE_TYPES.map((type) => [
+				type,
+				create_timeline_slices(timelines[type]),
+			]);
+
+			if (reposts.length > 0) {
+				slices.push(['reposts', reposts]);
+			}
+
+			for (const [type, items] of slices) {
 				const dir = `profile/${sanitize_did(did)}/${type}`;
-				const pages = paginate_slices(create_timeline_slices(timelines[type]), POSTS_PER_PAGE);
+				const pages = paginate_slices(items, POSTS_PER_PAGE);
 
 				await write_paginated(writable, ctx, dir, pages, (page) =>
 					ProfilePage({ ...page, type: type, profile_archive: archive, post_counts: post_counts }),
@@ -229,11 +255,22 @@ class GenerateArchiveForm extends HTMLElement {
 
 		const timelines = create_timelines(ctx.posts);
 
-		for (const type of TIMELINE_TYPES) {
-			const pages = paginate_slices(create_timeline_slices(timelines[type]), POSTS_PER_PAGE);
+		const reposts = create_repost_slices(ctx.archives.values(), ctx.archives, ctx.outsiders);
+
+		const slices: [TimelineType, TimelineSlice[]][] = POST_TIMELINE_TYPES.map((type) => [
+			type,
+			create_timeline_slices(timelines[type]),
+		]);
+
+		if (reposts.length > 0) {
+			slices.push(['reposts', reposts]);
+		}
+
+		for (const [type, items] of slices) {
+			const pages = paginate_slices(items, POSTS_PER_PAGE);
 
 			await write_paginated(writable, ctx, `timeline/${type}`, pages, (page) =>
-				TimelinePage({ ...page, type: type }),
+				TimelinePage({ ...page, type: type, has_reposts: reposts.length > 0 }),
 			);
 		}
 	}
@@ -249,7 +286,9 @@ class GenerateArchiveForm extends HTMLElement {
 			const feeds = new Map<string, AppBskyFeedGenerator.Record>();
 			const lists = new Map<string, AppBskyGraphList.Record>();
 			const posts = new Map<string, AppBskyFeedPost.Record>();
+			const reposts = new Map<string, AppBskyFeedRepost.Record>();
 			const threadgates = new Map<string, AppBskyFeedThreadgate.Record>();
+			let saved_reposts: SavedReposts | undefined;
 			let car_buf: Uint8Array | undefined;
 			let did_buf: Uint8Array | undefined;
 			let rev: string;
@@ -270,8 +309,16 @@ class GenerateArchiveForm extends HTMLElement {
 						await entry.read(did_buf);
 					}
 
-					// Once we have these two there's no need to continue traversing
-					if (car_buf !== undefined && did_buf !== undefined) {
+					if (entry.name === 'reposts.json') {
+						const buf = new Uint8Array(entry.size);
+						await entry.read(buf);
+
+						saved_reposts = JSON.parse(decoder.decode(buf)) as SavedReposts;
+					}
+
+					// Everything else comes before the media files, there's no need to
+					// continue traversing if we've made it there.
+					if (car_buf !== undefined && did_buf !== undefined && entry.name.startsWith('blobs/')) {
 						break;
 					}
 				}
@@ -321,6 +368,9 @@ class GenerateArchiveForm extends HTMLElement {
 					if (collection === 'app.bsky.feed.post') {
 						const record = read_obj(blockmap, cid) as AppBskyFeedPost.Record;
 						posts.set(rkey, record);
+					} else if (collection === 'app.bsky.feed.repost') {
+						const record = read_obj(blockmap, cid) as AppBskyFeedRepost.Record;
+						reposts.set(rkey, record);
 					} else if (collection === 'app.bsky.actor.profile') {
 						const record = read_obj(blockmap, cid) as AppBskyActorProfile.Record;
 						profile = record;
@@ -354,6 +404,7 @@ class GenerateArchiveForm extends HTMLElement {
 				const is_newer = rev > existing.rev;
 
 				merge_records(existing.records.posts, posts, is_newer);
+				merge_records(existing.records.reposts, reposts, is_newer);
 				merge_records(existing.records.feeds, feeds, is_newer);
 				merge_records(existing.records.lists, lists, is_newer);
 				merge_records(existing.records.threadgates, threadgates, is_newer);
@@ -370,6 +421,10 @@ class GenerateArchiveForm extends HTMLElement {
 				}
 
 				existing.archives.push(archive);
+
+				if (saved_reposts !== undefined) {
+					existing.saved_reposts.push(saved_reposts);
+				}
 			} else {
 				ctx.set(did.id as At.DID, {
 					blob_dir: `/blobs/${sanitize_did(did.id as At.DID)}`,
@@ -377,10 +432,12 @@ class GenerateArchiveForm extends HTMLElement {
 						feeds: feeds,
 						lists: lists,
 						posts: posts,
+						reposts: reposts,
 						threadgates: threadgates,
 						profile: profile,
 					},
 					archives: [archive],
+					saved_reposts: saved_reposts !== undefined ? [saved_reposts] : [],
 					rev: rev,
 					profile: basic_profile,
 				});
@@ -507,7 +564,11 @@ class GenerateArchiveForm extends HTMLElement {
 
 		try {
 			// set up context for rendering pages
-			const ctx: BaseContext = { archives: accounts, ...create_posts_graph(accounts) };
+			const ctx: BaseContext = {
+				archives: accounts,
+				outsiders: create_outsiders(accounts),
+				...create_posts_graph(accounts),
+			};
 
 			// render individual threads (separate)
 			$status.textContent = `Rendering threads`;

@@ -1,8 +1,14 @@
-import { get_page_context } from '../../context.ts';
+import { get_post_archive, is_outsider } from '../../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 
 import { format_abs_date } from '../../intl/time.ts';
-import { get_blob_url, get_post_url, get_repo_id } from '../../utils/url.ts';
+import {
+	get_blob_url,
+	get_bsky_app_url,
+	get_post_url,
+	get_record_key,
+	get_repo_id,
+} from '../../utils/url.ts';
 
 import EmbedImage from './EmbedImage.tsx';
 import type { ExtendedEmbed } from '../../utils/embed.ts';
@@ -15,7 +21,6 @@ export interface EmbedPostProps {
 }
 
 function EmbedPost({ uri, record, large }: EmbedPostProps) {
-	const ctx = get_page_context();
 	const text = record.text;
 	const images = get_post_images(record);
 	const video = get_post_video(record);
@@ -23,12 +28,13 @@ function EmbedPost({ uri, record, large }: EmbedPostProps) {
 	const show_large_media = (images !== undefined || video !== undefined) && (large || !text);
 
 	const did = get_repo_id(uri) as At.DID;
-	const archive = ctx.archives.get(did);
+	const archive = get_post_archive(did, get_record_key(uri));
+	const href = archive && is_outsider(archive) ? get_bsky_app_url(uri) : get_post_url(uri);
 
 	return (
 		<div class="EmbedPost Interactive">
 			{/* The link is laid over the card rather than wrapping it, so that videos and alt text buttons inside can sit above it and stay clickable. */}
-			<a href={get_post_url(uri)} aria-label="View quoted post" class="EmbedPost__link"></a>
+			<a href={href} aria-label="View quoted post" class="EmbedPost__link"></a>
 
 			<div class="EmbedPost__header">
 				<div class="EmbedPost__avatarContainer">

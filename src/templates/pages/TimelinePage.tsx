@@ -13,9 +13,10 @@ export interface TimelinePageProps {
 	current_page: number;
 	total_pages: number;
 	items: TimelineSlice[];
+	has_reposts: boolean;
 }
 
-export function TimelinePage({ type, current_page, total_pages, items }: TimelinePageProps) {
+export function TimelinePage({ type, current_page, total_pages, items, has_reposts }: TimelinePageProps) {
 	const label = TIMELINE_LABELS[type];
 
 	return (
@@ -25,6 +26,7 @@ export function TimelinePage({ type, current_page, total_pages, items }: Timelin
 				<FilterButton type="with_replies" active={type === 'with_replies'} />
 				<FilterButton type="media" active={type === 'media'} />
 				<FilterButton type="videos" active={type === 'videos'} />
+				{has_reposts ? <FilterButton type="reposts" active={type === 'reposts'} /> : null}
 			</div>
 
 			<hr />
@@ -40,6 +42,7 @@ export function TimelinePage({ type, current_page, total_pages, items }: Timelin
 									<FeedPost
 										uri={item.uri}
 										post={item.post}
+										reposted={item.reposted}
 										has_prev={idx !== 0}
 										has_next={idx !== arr.length - 1}
 										always_show_replies={true}

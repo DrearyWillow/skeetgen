@@ -65,6 +65,14 @@ export function ProfilePage({
 				/>
 				<FilterButton type="media" active={type === 'media'} count={post_counts.media} prefix={prefix} />
 				<FilterButton type="videos" active={type === 'videos'} count={post_counts.videos} prefix={prefix} />
+				{post_counts.reposts > 0 ? (
+					<FilterButton
+						type="reposts"
+						active={type === 'reposts'}
+						count={post_counts.reposts}
+						prefix={prefix}
+					/>
+				) : null}
 			</div>
 
 			<hr />
@@ -80,6 +88,7 @@ export function ProfilePage({
 									<FeedPost
 										uri={item.uri}
 										post={item.post}
+										reposted={item.reposted}
 										has_prev={idx !== 0}
 										has_next={idx !== arr.length - 1}
 										always_show_replies={true}

@@ -1,15 +1,25 @@
-import { get_page_context } from '../context.ts';
+import { get_page_context, get_post_archive, is_outsider } from '../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 import { format_abs_date, format_abs_date_time } from '../intl/time.ts';
-import { get_blob_url, get_post_url, get_profile_url, get_repo_id } from '../utils/url.ts';
+import {
+	get_blob_url,
+	get_bsky_app_url,
+	get_post_url,
+	get_profile_url,
+	get_record_key,
+	get_repo_id,
+} from '../utils/url.ts';
 
 import Embed from './Embed.tsx';
 import RichTextRenderer from './RichTextRenderer.tsx';
+import type { RepostInfo } from '../utils/timeline.ts';
 import type { ContextData } from '../context.ts';
 
 export interface FeedPost {
 	uri: At.Uri;
 	post: AppBskyFeedPost.Record;
+	/** Set if it's being shown because someone reposted it */
+	reposted?: RepostInfo;
 	/** Changes the condition for reply counter display from >1 to >0 */
 	always_show_replies: boolean;
 	/** Post is connected to a parent */
@@ -18,11 +28,14 @@ export interface FeedPost {
 	has_next: boolean;
 }
 
-function FeedPost({ uri, post, always_show_replies, has_prev, has_next }: FeedPost) {
+function FeedPost({ uri, post, reposted, always_show_replies, has_prev, has_next }: FeedPost) {
 	const ctx = get_page_context();
-	const href = get_post_url(uri);
-	const archive = ctx.archives.get(get_repo_id(uri) as At.DID) as ContextData;
-	const profile_page_url = get_profile_url(archive.profile.did);
+	const archive = get_post_archive(get_repo_id(uri), get_record_key(uri)) as ContextData;
+	const did = archive.profile.did;
+
+	const from_outside = is_outsider(archive);
+	const href = from_outside ? get_bsky_app_url(uri) : get_post_url(uri);
+	const profile_page_url = from_outside ? `https://bsky.app/profile/${did}` : get_profile_url(did);
 
 	let reply_count = 0;
 	{
@@ -35,6 +48,13 @@ function FeedPost({ uri, post, always_show_replies, has_prev, has_next }: FeedPo
 	return (
 		<div class="FeedPost">
 			<div class="FeedPost__context">
+				{reposted !== undefined ? (
+					<div class="FeedPost__contextItem">
+						<span class="FeedPost__contextText">
+							Reposted by @{reposted.by} · {format_abs_date(reposted.at)}
+						</span>
+					</div>
+				) : null}
 				{!has_prev && post.reply !== undefined ? (
 					<div class="FeedPost__contextItem">
 						<div class="FeedPost__contextLine"></div>

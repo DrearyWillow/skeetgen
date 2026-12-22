@@ -7,6 +7,13 @@ export type PostTuple = [uri: At.Uri, post: AppBskyFeedPost.Record];
 export interface TimelineItem {
 	uri: At.Uri;
 	post: AppBskyFeedPost.Record;
+	reposted?: RepostInfo;
+}
+
+export interface RepostInfo {
+	/** Handle of the account that reposted it */
+	by: string;
+	at: string;
 }
 
 export interface TimelineSlice {
@@ -98,19 +105,22 @@ export function paginate_slices(slices: TimelineSlice[], size: number) {
 	return pages;
 }
 
-export type TimelineType = 'posts' | 'with_replies' | 'media' | 'videos';
+/** Timelines made out of an account's own posts */
+export const POST_TIMELINE_TYPES = ['posts', 'with_replies', 'media', 'videos'] as const;
+
+export type PostTimelineType = (typeof POST_TIMELINE_TYPES)[number];
+export type TimelineType = PostTimelineType | 'reposts';
 
 export const TIMELINE_LABELS: Record<TimelineType, string> = {
 	posts: 'Posts',
 	with_replies: 'Replies',
 	media: 'Media',
 	videos: 'Videos',
+	reposts: 'Reposts',
 };
 
-export const TIMELINE_TYPES = Object.keys(TIMELINE_LABELS) as TimelineType[];
-
 /** Sorts posts newest-first, and picks out which ones belong to each timeline */
-export function create_timelines(posts: Iterable<PostTuple>): Record<TimelineType, PostTuple[]> {
+export function create_timelines(posts: Iterable<PostTuple>): Record<PostTimelineType, PostTuple[]> {
 	const sorted = Array.from(posts, (tuple) => ({ tuple: tuple, ts: get_timestamp(tuple[1]) }))
 		.sort((a, b) => b.ts - a.ts)
 		.map(({ tuple }) => tuple);
@@ -126,8 +136,8 @@ export function create_timelines(posts: Iterable<PostTuple>): Record<TimelineTyp
 	};
 }
 
-function get_timestamp(post: AppBskyFeedPost.Record) {
-	const ts = new Date(post.createdAt).getTime();
+export function get_timestamp(record: { createdAt: string }) {
+	const ts = new Date(record.createdAt).getTime();
 	return Number.isNaN(ts) ? 0 : ts;
 }
 

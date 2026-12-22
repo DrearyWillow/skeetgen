@@ -303,5 +303,8 @@ function get_avatar_cid(url: string) {
 }
 
 function get_cid(blob: any): string | undefined {
-	return blob?.ref?.$link ?? blob?.cid;
+	const cid = blob?.ref?.$link ?? blob?.cid;
+
+	// These end up as filenames
+	return /^[a-zA-Z0-9]+$/.test(cid) ? cid : undefined;
 }
