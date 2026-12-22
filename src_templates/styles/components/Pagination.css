@@ -17,15 +17,12 @@
 	rotate: 180deg;
 }
 
-.Pagination__pageInput {
-	@apply p-[0px];
+.Pagination__jump {
+	@apply pb-[16px] text-center text-neutral-400/100;
 }
-.Pagination__pageInput > .pageInput {
-	width: 2.5em;
-	text-align: center;
-	background: transparent;
-	border: none;
-	border-radius: 0.25em;
-	height: 1.4em;
-	color: inherit;
+.Pagination__jump[hidden] {
+	@apply hidden;
+}
+.Pagination__jumpInput {
+	@apply w-[5em] rounded border border-neutral-700 bg-neutral-900 px-[8px] py-[4px] text-white/100;
 }

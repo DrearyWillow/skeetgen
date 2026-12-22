@@ -12,6 +12,7 @@ export interface PaginationProps {
 
 function Pagination({ dir, current_page, total_pages }: PaginationProps) {
 	const items = create_pagination(current_page, total_pages);
+	const has_gaps = items.includes('dots_start') || items.includes('dots_end');
 
 	return (
 		<>
@@ -45,17 +46,9 @@ function Pagination({ dir, current_page, total_pages }: PaginationProps) {
 
 					if (val === 'dots_start' || val === 'dots_end') {
 						return (
-							<div class="Pagination__page Pagination__page--disabled Pagination__pageInput">
-								<input
-									type="text"
-									inputmode="numeric"
-									min="1"
-									max={total_pages}
-									placeholder="…"
-									class="pageInput"
-									name="pageInput"
-								/>
-							</div>
+							<span aria-hidden="true" class="Pagination__page Pagination__page--disabled">
+								…
+							</span>
 						);
 					}
 
@@ -63,7 +56,27 @@ function Pagination({ dir, current_page, total_pages }: PaginationProps) {
 				})}
 			</div>
 
-			<script src={get_asset_url('page-input.js')}></script>
+			{has_gaps ? (
+				<>
+					<form class="Pagination__jump" hidden>
+						<label>
+							Go to page{' '}
+							<input
+								type="number"
+								name="page"
+								min="1"
+								max={total_pages}
+								step="1"
+								required
+								class="Pagination__jumpInput"
+							/>
+						</label>{' '}
+						<button class="Interactive Interactive--primary Pagination__page">Go</button>
+					</form>
+
+					<script src={get_asset_url('page-input.js')}></script>
+				</>
+			) : null}
 		</>
 	);
 }

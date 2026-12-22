@@ -1,24 +1,14 @@
-document.querySelectorAll('.pageInput').forEach((input) => {
-	input.addEventListener('keydown', (e) => {
-		const allowed = ['Enter', 'Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab'];
-		if (!allowed.includes(e.key) && !/^\d$/.test(e.key)) {
-			e.preventDefault();
-			return;
-		}
+// The page box only works with JavaScript, so it's hidden until we get here.
+document.querySelectorAll('.Pagination__jump').forEach((form) => {
+	form.hidden = false;
 
-		if (e.key === 'Enter') {
-			const page = Number(input.value);
-			const max = Number(input.max);
-			const min = Number(input.min);
+	form.addEventListener('submit', (ev) => {
+		ev.preventDefault();
 
-			if (!isNaN(page) && page >= min && page <= max) {
-				const parts = window.location.pathname.split('/');
-				parts[parts.length - 1] = page + '.html';
-				window.location.href = parts.join('/');
-			}
+		// The browser has already checked that this is a whole number within range,
+		// and will tell the user about it if it isn't.
+		const page = form.elements.page.valueAsNumber;
 
-			input.value = '';
-			input.blur();
-		}
+		window.location.href = new URL(`${page}.html`, window.location.href).href;
 	});
 });
