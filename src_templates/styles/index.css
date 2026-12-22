@@ -14,6 +14,7 @@
 @import './components/PermalinkPost.css';
 @import './components/ReplyPost.css';
 @import './components/ReplyTree.css';
+@import './components/MissingReply.css';
 
 @import './pages/AltTextOverlay.css';
 @import './pages/ProfilePage.css';

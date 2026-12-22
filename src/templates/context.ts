@@ -14,7 +14,7 @@ import type {
 import { CID } from 'multiformats/cid';
 
 import type { SavedReposts } from '../utils/reposts.ts';
-import type { AllPostsMap, PostGraphMap, QuotesMap } from './utils/posts.ts';
+import type { AllPostsMap, GapsMap, PostGraphMap, QuotesMap } from './utils/posts.ts';
 
 export interface ContextData {
 	blob_dir: string;
@@ -50,6 +50,8 @@ export interface BaseContext {
 	posts: AllPostsMap;
 	/** Which posts reply to which, across all accounts */
 	graph: PostGraphMap;
+	/** Which posts are cut off from their thread by a missing reply */
+	gaps: GapsMap;
 	/** Which posts quote which, across all accounts */
 	quotes: QuotesMap;
 }
