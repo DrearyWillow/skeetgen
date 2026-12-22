@@ -6,6 +6,7 @@ import { ResponseType, XRPCError, type XRPCResponse } from '@mary/bluesky-client
 
 import { Logger } from '../utils/logger.tsx';
 
+import { APPVIEW_URL } from '../utils/constants.ts';
 import { target } from '../utils/controller.ts';
 import { get_did_document } from '../utils/did.ts';
 import { format_bytes } from '../utils/format-bytes.ts';
@@ -14,6 +15,7 @@ import {
 	download_reposts_media,
 	fetch_reposts,
 	get_reposts_media,
+	get_reposts_media_path,
 	list_reposts,
 	type SavedReposts,
 } from '../utils/reposts.ts';
@@ -21,8 +23,6 @@ import { with_retries } from '../utils/retry.ts';
 import { write_tar_entry } from '../utils/tar.ts';
 
 type DID = `did:${string}`;
-
-const APPVIEW_URL = 'https://public.api.bsky.app';
 
 const is_did = (str: string): str is DID => {
 	return str.startsWith('did:');
@@ -357,7 +357,7 @@ class ExportDataForm extends HTMLElement {
 
 				await download_reposts_media(refs, signal, logger, async (ref, data) => {
 					const entry = write_tar_entry({
-						filename: `repost_blobs/${ref.did.replaceAll(':', '_')}/${get_cid_segment(ref.cid)}`,
+						filename: get_reposts_media_path(ref),
 						data: data,
 					});
 

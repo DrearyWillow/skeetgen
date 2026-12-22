@@ -39,6 +39,14 @@ const POST_URI_RE = /^at:\/\/(did:[a-z]+:[a-zA-Z0-9._-]+)\/app\.bsky\.feed\.post
 // anyone looking at a generated archive.
 const LOGGED_IN_ONLY = '!no-unauthenticated';
 
+/** Gets the URI of the post that was reposted, unless it's their own as that's already in the export */
+export function get_outside_post(repost: unknown, did: At.DID): At.Uri | undefined {
+	const uri = (repost as Partial<AppBskyFeedRepost.Record>).subject?.uri;
+	const match = uri && POST_URI_RE.exec(uri);
+
+	return match && match[1] !== did ? uri : undefined;
+}
+
 export async function list_reposts(pds: string, did: At.DID, signal: AbortSignal, logger: Logger) {
 	using progress = logger.progress(`Retrieving list of reposts`, null);
 
@@ -55,11 +63,9 @@ export async function list_reposts(pds: string, did: At.DID, signal: AbortSignal
 		);
 
 		for (const { value } of data.records) {
-			const uri = (value as AppBskyFeedRepost.Record).subject?.uri;
-			const match = uri && POST_URI_RE.exec(uri);
+			const uri = get_outside_post(value, did);
 
-			// Their own posts are already in the export
-			if (match && match[1] !== did) {
+			if (uri !== undefined) {
 				uris.add(uri);
 			}
 		}
@@ -160,6 +166,20 @@ export async function fetch_reposts(appview: string, uris: At.Uri[], signal: Abo
 	}
 
 	return saved;
+}
+
+/** Adds newly saved reposts to older ones, keeping posts that have been deleted since */
+export function merge_reposts(older: SavedReposts | undefined, newer: SavedReposts): SavedReposts {
+	return {
+		version: 1,
+		saved_at: newer.saved_at,
+		authors: { ...older?.authors, ...newer.authors },
+		posts: { ...older?.posts, ...newer.posts },
+	};
+}
+
+export function get_reposts_media_path({ did, cid }: MediaRef) {
+	return `repost_blobs/${did.replaceAll(':', '_')}/${cid.slice(0, 8)}/${cid.slice(8)}`;
 }
 
 /** Everything needed to display the saved reposts */
