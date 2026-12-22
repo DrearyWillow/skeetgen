@@ -7,15 +7,22 @@ import { ResponseType, XRPCError, type XRPCResponse } from '@mary/bluesky-client
 import { Logger } from '../utils/logger.tsx';
 
 import { target } from '../utils/controller.ts';
+import { get_did_document } from '../utils/did.ts';
 import { format_bytes } from '../utils/format-bytes.ts';
-import { iterate_stream } from '../utils/misc.ts';
+import { any_signal, iterate_stream } from '../utils/misc.ts';
+import {
+	download_reposts_media,
+	fetch_reposts,
+	get_reposts_media,
+	list_reposts,
+	type SavedReposts,
+} from '../utils/reposts.ts';
 import { with_retries } from '../utils/retry.ts';
 import { write_tar_entry } from '../utils/tar.ts';
 
 type DID = `did:${string}`;
 
 const APPVIEW_URL = 'https://public.api.bsky.app';
-const HOST_RE = /^([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*(?:\.[a-zA-Z]+))$/;
 
 const is_did = (str: string): str is DID => {
 	return str.startsWith('did:');
@@ -56,6 +63,7 @@ class ExportDataForm extends HTMLElement {
 				const data = new FormData($form);
 				const identifier = (data.get('identifier') as string).replace(/^@/, '');
 				const with_media = !!data.get('with_media');
+				const with_reposts = !!data.get('with_reposts');
 
 				const signal = controller.signal;
 
@@ -90,7 +98,7 @@ class ExportDataForm extends HTMLElement {
 
 						window.addEventListener('beforeunload', this.handle_before_unload);
 
-						this.download_archive(signal, logger, fd, identifier, with_media).then(
+						this.download_archive(signal, logger, fd, identifier, with_media, with_reposts).then(
 							() => {
 								window.removeEventListener('beforeunload', this.handle_before_unload);
 							},
@@ -126,6 +134,7 @@ class ExportDataForm extends HTMLElement {
 		fd: FileSystemFileHandle,
 		identifier: string,
 		with_media: boolean,
+		with_reposts: boolean,
 	) {
 		logger.log(`Data export started`);
 
@@ -154,47 +163,11 @@ class ExportDataForm extends HTMLElement {
 		// 2. Retrieve the DID document
 		let doc: DidDocument;
 		{
-			const [, type, ...rest] = did.split(':');
-			const ident = rest.join(':');
+			using _progress = logger.progress(
+				did.startsWith('did:web:') ? `Contacting ${did.slice(8)}` : `Contacting PLC directory`,
+			);
 
-			if (type === 'plc') {
-				using _progress = logger.progress(`Contacting PLC directory`);
-
-				const response = await fetch(`https://plc.directory/${did}`, { signal: signal });
-
-				if (response.status === 404) {
-					throw new Error(`DID not registered`);
-				} else if (!response.ok) {
-					throw new Error(`Unable to contact PLC directory, response error ${response.status}`);
-				}
-
-				doc = await response.json();
-			} else if (type === 'web') {
-				if (!HOST_RE.test(ident)) {
-					throw new Error(`Invalid did:web identifier: ${ident}`);
-				}
-
-				using _progress = logger.progress(`Contacting ${ident}`);
-
-				let response: Response;
-				try {
-					response = await fetch(`https://${ident}/.well-known/did.json`, {
-						signal: signal,
-					});
-				} catch (err) {
-					throw new Error(`Unable to retrieve DID document, is CORS set up properly?`);
-				}
-
-				if (response.status === 404) {
-					throw new Error(`DID document not found`);
-				} else if (!response.ok) {
-					throw new Error(`Unable to retrieve DID document, response error ${response.status}`);
-				}
-
-				doc = await response.json();
-			} else {
-				throw new Error(`Unsupported DID type: ${type}`);
-			}
+			doc = await get_did_document(did, signal);
 		}
 
 		const pds = getPdsEndpoint(doc);
@@ -265,6 +238,35 @@ class ExportDataForm extends HTMLElement {
 				signal.throwIfAborted();
 			}
 
+			// Reposts, these need to be written before any media so that the generator
+			// doesn't have to read through all of it to know if they're there.
+			let reposts: SavedReposts | undefined;
+			if (with_reposts) {
+				try {
+					const uris = await list_reposts(pds, did, signal, logger);
+
+					if (uris.length > 0) {
+						reposts = await fetch_reposts(APPVIEW_URL, uris, signal, logger);
+					} else {
+						logger.log(`No reposts to download`);
+					}
+				} catch (err) {
+					signal.throwIfAborted();
+
+					console.error(err);
+					logger.warn(`Failed to retrieve reposts, continuing without them`);
+				}
+
+				if (reposts !== undefined) {
+					const entry = write_tar_entry({
+						filename: 'reposts.json',
+						data: JSON.stringify(reposts),
+					});
+
+					await writable.write(entry);
+				}
+			}
+
 			// Blobs
 			if (with_media) {
 				const rpc = new BskyXRPC({ service: pds });
@@ -277,7 +279,7 @@ class ExportDataForm extends HTMLElement {
 					using progress = logger.progress(`Retrieving list of blobs`, null);
 					do {
 						const response = await rpc.get('com.atproto.sync.listBlobs', {
-							signal: any(signal, AbortSignal.timeout(90_000)),
+							signal: any_signal(signal, AbortSignal.timeout(90_000)),
 							params: {
 								did: did,
 								cursor: cursor,
@@ -349,6 +351,20 @@ class ExportDataForm extends HTMLElement {
 				}
 			}
 
+			// Media from reposts
+			if (with_media && reposts !== undefined) {
+				const refs = get_reposts_media(reposts);
+
+				await download_reposts_media(refs, signal, logger, async (ref, data) => {
+					const entry = write_tar_entry({
+						filename: `repost_blobs/${ref.did.replaceAll(':', '_')}/${get_cid_segment(ref.cid)}`,
+						data: data,
+					});
+
+					await writable.write(entry);
+				});
+			}
+
 			logger.log(`Finishing up`);
 			await writable.close();
 		} catch (err) {
@@ -371,22 +387,4 @@ function get_cid_segment(cid: string) {
 
 	return `${cid.slice(0, split)}/${cid.slice(split)}`;
 	// return [cid.slice(0, split), cid.slice(8)] as const;
-}
-
-function any(...signals: AbortSignal[]): AbortSignal {
-	const controller = new AbortController();
-	const signal = controller.signal;
-
-	for (let i = 0, il = signals.length; i < il; i++) {
-		const dep = signals[i];
-
-		if (dep.aborted) {
-			controller.abort(dep.reason);
-			break;
-		}
-
-		dep.addEventListener('abort', () => controller.abort(dep.reason), { signal });
-	}
-
-	return signal;
 }

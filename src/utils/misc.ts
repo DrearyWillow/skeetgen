@@ -122,3 +122,22 @@ export function create_iterable_reader(iterable: AsyncIterable<Uint8Array>): Ite
 export function sleep(ms: number) {
 	return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
+
+/** `AbortSignal.any` isn't available everywhere yet */
+export function any_signal(...signals: AbortSignal[]): AbortSignal {
+	const controller = new AbortController();
+	const signal = controller.signal;
+
+	for (let i = 0, il = signals.length; i < il; i++) {
+		const dep = signals[i];
+
+		if (dep.aborted) {
+			controller.abort(dep.reason);
+			break;
+		}
+
+		dep.addEventListener('abort', () => controller.abort(dep.reason), { signal });
+	}
+
+	return signal;
+}

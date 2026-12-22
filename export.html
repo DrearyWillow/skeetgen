@@ -60,7 +60,7 @@
 					</p>
 
 					<form class="p-4" data-target="export-data-form.form">
-						<div class="mb-4">
+						<div class="mb-4 flex flex-col gap-2">
 							<label class="flex items-center gap-3">
 								<input
 									type="checkbox"
@@ -69,6 +69,15 @@
 									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
 								/>
 								<span class="peer-disabled:opacity-50">Include media files like images</span>
+							</label>
+							<label class="flex items-center gap-3">
+								<input
+									type="checkbox"
+									name="with_reposts"
+									checked
+									class="peer h-4 w-4 rounded border-neutral-700 bg-neutral-900 text-blue-800 focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 focus:ring-offset-neutral-900 disabled:opacity-50"
+								/>
+								<span class="peer-disabled:opacity-50">Include posts they've reposted</span>
 							</label>
 						</div>
 
