@@ -46,7 +46,3 @@
 .ProfilePage__description {
 	@apply mt-[8px] max-w-prose whitespace-pre-wrap break-words pr-[16px] text-base text-neutral-200;
 }
-
-.ProfilePage__search {
-	@apply p-[16px] pb-0;
-}
