@@ -12,10 +12,14 @@ export type PostGraphMap = Map<At.Uri, PostGraphEntry>;
 export type AllPostsMap = Map<At.Uri, AppBskyFeedPost.Record>;
 export type QuotesMap = Map<At.Uri, At.Uri[]>;
 
+/** Replies by the post they're replying to, where that one is missing. Grouped by the root of the thread. */
+export type GapsMap = Map<At.Uri, Map<At.Uri, At.Uri[]>>;
+
 export function create_posts_graph(ctx: ContextMap) {
 	const graph: PostGraphMap = new Map();
 	const posts: AllPostsMap = new Map();
 	const quotes: QuotesMap = new Map();
+	const gaps: GapsMap = new Map();
 
 	for (const [did, archive] of ctx) {
 		for (const [rkey, post] of archive.records.posts) {
@@ -46,6 +50,16 @@ export function create_posts_graph(ctx: ContextMap) {
 		}
 	}
 
+	// This needs every post to have been gone through already
+	for (const [uri, post] of posts) {
+		const reply = post.reply;
+
+		if (reply && !posts.has(reply.parent.uri)) {
+			const thread = get_or_init_array(gaps, reply.root.uri, () => new Map<At.Uri, At.Uri[]>());
+			get_or_init_array(thread, reply.parent.uri, () => []).push(uri);
+		}
+	}
+
 	function get_or_init_array<K, V>(map: Map<K, V>, key: K, init: () => V) {
 		let array = map.get(key);
 		if (!array) {
@@ -63,5 +77,6 @@ export function create_posts_graph(ctx: ContextMap) {
 		graph: graph,
 		posts: posts,
 		quotes: quotes,
+		gaps: gaps,
 	};
 }

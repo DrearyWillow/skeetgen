@@ -12,7 +12,7 @@ import type {
 
 import { CID } from 'multiformats/cid';
 
-import type { AllPostsMap, PostGraphMap, QuotesMap } from './utils/posts.ts';
+import type { AllPostsMap, GapsMap, PostGraphMap, QuotesMap } from './utils/posts.ts';
 
 export interface ContextData {
 	blob_dir: string;
@@ -44,6 +44,8 @@ export interface BaseContext {
 	graph: PostGraphMap;
 	/** Which posts quote which, across all accounts */
 	quotes: QuotesMap;
+	/** Which posts reply to a post that's missing, by thread */
+	gaps: GapsMap;
 }
 
 export interface PageContext extends BaseContext {

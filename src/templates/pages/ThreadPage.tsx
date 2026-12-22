@@ -19,6 +19,7 @@ import {
 import type { EmbeddedImage, EmbeddedRecord, EmbeddedVideo, ExtendedEmbed } from '../utils/embed.ts';
 
 import FeedPost from '../components/FeedPost.tsx';
+import MissingReply from '../components/MissingReply.tsx';
 import Page from '../components/Page.tsx';
 import PermalinkPost from '../components/PermalinkPost.tsx';
 import ReplyTree from '../components/ReplyTree.tsx';
@@ -41,10 +42,11 @@ export interface ThreadPageProps {
 }
 
 export function ThreadPage({ uri, post }: ThreadPageProps) {
-	const { archives, graph, posts, quotes } = get_page_context();
+	const { archives, gaps, graph, posts, quotes } = get_page_context();
 	const did = get_repo_id(uri) as At.DID;
 	const archive = archives.get(did) as ContextData;
 	const uri_quotes = quotes.get(uri) || [];
+	const uri_gaps = [...(gaps.get(uri) || [])];
 
 	let top_uri = uri;
 	let top_post = post;
@@ -211,6 +213,9 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 			<div class="ThreadPage__descendants">
 				{repeat(children, ([child_uri, child_post]) => (
 					<ReplyTree uri={child_uri} post={child_post} depth={0} has_next={false} archive={archive} />
+				))}
+				{repeat(uri_gaps, ([missing_uri, replies]) => (
+					<MissingReply uri={missing_uri} replies={replies} archive={archive} />
 				))}
 			</div>
 		</Page>
