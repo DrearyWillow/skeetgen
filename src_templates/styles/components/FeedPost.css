@@ -75,3 +75,7 @@
 .FeedPost__replies {
 	@apply mt-[2px];
 }
+
+.FeedPost__links {
+	@apply mt-[2px] flex gap-[8px] text-neutral-400/100;
+}

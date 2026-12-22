@@ -103,7 +103,11 @@ export async function fetch_extras(
 	}
 
 	if (types.includes('reposts')) {
-		await fetch_posts(saved, reposts, `reposts`, signal, logger);
+		if (types.includes('context')) {
+			await fetch_threads(saved, did, reposts, `reposts`, signal, logger);
+		} else {
+			await fetch_posts(saved, reposts, `reposts`, signal, logger);
+		}
 	}
 
 	if (types.includes('context')) {

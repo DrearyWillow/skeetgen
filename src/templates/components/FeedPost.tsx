@@ -1,7 +1,7 @@
-import { get_page_context, get_post_archive } from '../context.ts';
+import { get_page_context, get_post_archive, is_outsider } from '../context.ts';
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 import { format_abs_date, format_abs_date_time } from '../intl/time.ts';
-import { get_author_url, get_blob_url, get_post_url } from '../utils/url.ts';
+import { get_author_url, get_blob_url, get_bsky_app_url, get_post_url } from '../utils/url.ts';
 
 import Embed from './Embed.tsx';
 import RichTextRenderer from './RichTextRenderer.tsx';
@@ -105,6 +105,18 @@ function FeedPost({ uri, post, reposted, always_show_replies, has_prev, has_next
 					</div>
 
 					{post.embed ? <Embed embed={post.embed} large={false} archive={archive} /> : null}
+
+					{reposted !== undefined && is_outsider(archive) ? (
+						<div class="FeedPost__links">
+							<a href={href} class="Link">
+								view thread
+							</a>
+							<span aria-hidden="true">·</span>
+							<a href={get_bsky_app_url(uri)} target="_blank" class="Link">
+								view in bsky.app
+							</a>
+						</div>
+					) : null}
 
 					{reply_count !== own_reply_count ? (
 						<>
