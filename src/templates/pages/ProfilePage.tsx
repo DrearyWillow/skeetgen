@@ -55,6 +55,17 @@ export function ProfilePage({
 				</div>
 			</div>
 
+			<form action={get_relative_url('/search.html')} class="ProfilePage__search">
+				<input type="hidden" name="from" value={profile_archive.profile.did} />
+				<input
+					type="search"
+					name="q"
+					placeholder="Search this account's posts"
+					aria-label="Search this account's posts"
+					class="SearchPage__input"
+				/>
+			</form>
+
 			<div class="Filters">
 				<FilterButton type="posts" active={type === 'posts'} count={post_counts.posts} prefix={prefix} />
 				<FilterButton

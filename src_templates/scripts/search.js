@@ -51,6 +51,18 @@ const authors = new Map();
 	const params = new URLSearchParams(window.location.search);
 
 	let query = params.get('q') ?? '';
+	// Searches made from a profile come with the account they're for
+	{
+		const did = params.get('from');
+
+		if (did !== null) {
+			const handle = authors.get(did)?.handle;
+			const actor = !handle || handle === 'handle.invalid' ? did : handle;
+
+			query = `from:${actor} ${query}`.trim();
+		}
+	}
+
 	let sort = [SORT_NEW, SORT_OLD].find((val) => val === params.get('sort')) ?? SORT_RELEVANT;
 
 	/** @type {Post[]} */
@@ -59,6 +71,10 @@ const authors = new Map();
 
 	update_results();
 	shown = window.history.state?.shown ?? shown;
+
+	if (params.has('from')) {
+		update_url();
+	}
 
 	const rerender = app({
 		node: document.getElementById('root'),
