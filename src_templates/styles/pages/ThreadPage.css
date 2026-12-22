@@ -44,6 +44,14 @@
 	@apply min-w-0 grow text-neutral-400/100;
 }
 
+.ThreadCut__note {
+	@apply text-neutral-500;
+}
+
+.ThreadPage__laterHeader {
+	@apply px-[16px] pt-[12px] font-medium text-neutral-400/100;
+}
+
 .ThreadPage__quoteInfo {
 	@apply inline-flex items-center gap-1 px-[16px] py-[12px] text-neutral-500;
 }

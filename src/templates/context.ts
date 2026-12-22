@@ -46,6 +46,10 @@ export interface BaseContext {
 	quotes: QuotesMap;
 	/** Which posts reply to a post that's missing, by thread */
 	gaps: GapsMap;
+	/** Best guess for which post came before a reply to a missing post */
+	earlier: Map<At.Uri, At.Uri>;
+	/** The other way around */
+	later: Map<At.Uri, At.Uri[]>;
 }
 
 export interface PageContext extends BaseContext {

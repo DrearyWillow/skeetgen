@@ -126,7 +126,7 @@ export function create_timelines(posts: Iterable<PostTuple>): Record<TimelineTyp
 	};
 }
 
-function get_timestamp(post: AppBskyFeedPost.Record) {
+export function get_timestamp(post: AppBskyFeedPost.Record) {
 	const ts = new Date(post.createdAt).getTime();
 	return Number.isNaN(ts) ? 0 : ts;
 }

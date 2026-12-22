@@ -32,7 +32,7 @@ const MAX_ANCESTORS = 6;
 type Ancestor =
 	| { type: 'post'; uri: At.Uri; post: AppBskyFeedPost.Record }
 	// We don't have this post
-	| { type: 'missing'; uri: At.Uri }
+	| { type: 'missing'; uri: At.Uri; is_guess?: boolean }
 	// There's more in-between, but we're not showing all of it
 	| { type: 'more'; uri: At.Uri };
 
@@ -47,8 +47,9 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 	const archive = archives.get(did) as ContextData;
 	const uri_quotes = quotes.get(uri) || [];
 	const uri_gaps = [...(gaps.get(uri) || [])];
+	const later_gaps = post.reply !== undefined ? get_later_gaps(uri) : [];
 
-	const ancestors = get_ancestors(post);
+	const ancestors = get_ancestors(uri, post);
 	const children: PostTuple[] = [];
 
 	for (const child_uri of graph.get(uri)?.descendants ?? []) {
@@ -100,17 +101,30 @@ export function ThreadPage({ uri, post }: ThreadPageProps) {
 					<MissingReply uri={missing_uri} replies={replies} archive={archive} />
 				))}
 			</div>
+
+			{later_gaps.length > 0 ? (
+				<>
+					<hr />
+					<p class="ThreadPage__laterHeader">Later in this thread</p>
+					<div class="ThreadPage__descendants">
+						{repeat(later_gaps, ([missing_uri, replies]) => (
+							<MissingReply uri={missing_uri} replies={replies} archive={archive} />
+						))}
+					</div>
+				</>
+			) : null}
 		</Page>
 	);
 }
 
 /** Collects what a post is replying to, starting from the root of the thread */
-function get_ancestors(post: AppBskyFeedPost.Record): Ancestor[] {
-	const { posts } = get_page_context();
+function get_ancestors(uri: At.Uri, post: AppBskyFeedPost.Record): Ancestor[] {
+	const { posts, earlier } = get_page_context();
 
 	const ancestors: Ancestor[] = [];
 	const root_uri = post.reply?.root.uri;
 
+	let child_uri = uri;
 	let parent_uri = post.reply?.parent.uri;
 	let count = 0;
 
@@ -118,8 +132,11 @@ function get_ancestors(post: AppBskyFeedPost.Record): Ancestor[] {
 		const parent_post = posts.get(parent_uri);
 
 		if (parent_post === undefined) {
-			ancestors.unshift({ type: 'missing', uri: parent_uri });
-			break;
+			const earlier_uri = count < MAX_ANCESTORS ? earlier.get(child_uri) : undefined;
+			ancestors.unshift({ type: 'missing', uri: parent_uri, is_guess: earlier_uri !== undefined });
+
+			parent_uri = earlier_uri;
+			continue;
 		}
 
 		if (count++ >= MAX_ANCESTORS && parent_uri !== root_uri) {
@@ -128,6 +145,7 @@ function get_ancestors(post: AppBskyFeedPost.Record): Ancestor[] {
 		}
 
 		ancestors.unshift({ type: 'post', uri: parent_uri, post: parent_post });
+		child_uri = parent_uri;
 		parent_uri = parent_post.reply?.parent.uri;
 	}
 
@@ -143,6 +161,30 @@ function get_ancestors(post: AppBskyFeedPost.Record): Ancestor[] {
 	}
 
 	return ancestors;
+}
+
+/** Collects replies to missing posts that likely came after this one, or after any of its replies */
+function get_later_gaps(uri: At.Uri): [uri: At.Uri, replies: At.Uri[]][] {
+	const { graph, later, posts } = get_page_context();
+
+	const found = new Map<At.Uri, At.Uri[]>();
+	// Sets include what's added to them while they're being looped over, this also
+	// keeps us from going in circles if there are posts with wrong dates.
+	const queue = new Set([uri]);
+
+	for (const curr_uri of queue) {
+		graph.get(curr_uri)?.descendants.forEach((child_uri) => queue.add(child_uri));
+
+		for (const reply_uri of later.get(curr_uri) ?? []) {
+			const missing_uri = posts.get(reply_uri)!.reply!.parent.uri;
+			const replies = found.get(missing_uri);
+
+			replies !== undefined ? replies.push(reply_uri) : found.set(missing_uri, [reply_uri]);
+			queue.add(reply_uri);
+		}
+	}
+
+	return [...found];
 }
 
 function render_ancestor(ancestor: Ancestor, index: number) {
@@ -177,6 +219,9 @@ function render_ancestor(ancestor: Ancestor, index: number) {
 						</a>
 					</>
 				)}
+				{type === 'missing' && ancestor.is_guess ? (
+					<p class="ThreadCut__note">Posts above are from earlier in this thread</p>
+				) : null}
 			</div>
 		</div>
 	);

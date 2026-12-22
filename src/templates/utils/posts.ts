@@ -1,7 +1,8 @@
 import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 
-import { get_repo_id, make_bsky_post_aturi } from './url.ts';
+import { get_record_key, get_repo_id, make_bsky_post_aturi } from './url.ts';
 import type { ContextMap } from '../context.ts';
+import { get_timestamp, type PostTuple } from './timeline.ts';
 
 export interface PostGraphEntry {
 	ancestor: At.Uri | null;
@@ -60,6 +61,8 @@ export function create_posts_graph(ctx: ContextMap) {
 		}
 	}
 
+	const { earlier, later } = link_gaps(posts, gaps);
+
 	function get_or_init_array<K, V>(map: Map<K, V>, key: K, init: () => V) {
 		let array = map.get(key);
 		if (!array) {
@@ -78,5 +81,79 @@ export function create_posts_graph(ctx: ContextMap) {
 		posts: posts,
 		quotes: quotes,
 		gaps: gaps,
+		earlier: earlier,
+		later: later,
 	};
+}
+
+/**
+ * We can't tell what a missing post was replying to, so find the post that most
+ * likely came before it in the same thread. This can end up being from another
+ * branch of the thread, don't present these as if they're certain.
+ */
+function link_gaps(posts: AllPostsMap, gaps: GapsMap) {
+	const earlier = new Map<At.Uri, At.Uri>();
+	const later = new Map<At.Uri, At.Uri[]>();
+
+	const threads = new Map<At.Uri, PostTuple[]>();
+
+	for (const [uri, post] of posts) {
+		const root_uri = post.reply?.root.uri;
+
+		if (root_uri !== undefined && gaps.has(root_uri)) {
+			const thread = threads.get(root_uri);
+			thread !== undefined ? thread.push([uri, post]) : threads.set(root_uri, [[uri, post]]);
+		}
+	}
+
+	for (const [root_uri, thread] of threads) {
+		const is_root_missing = !posts.has(root_uri);
+
+		thread.sort(([, a], [, b]) => get_timestamp(a) - get_timestamp(b));
+
+		for (const [missing_uri, replies] of gaps.get(root_uri)!) {
+			// There's nothing above the root
+			if (missing_uri === root_uri) {
+				continue;
+			}
+
+			const missing_did = get_repo_id(missing_uri);
+
+			for (const uri of replies) {
+				const did = get_repo_id(uri);
+				const time = get_timestamp(posts.get(uri)!);
+
+				const found = thread.findLast(([other_uri, other]) => {
+					return (
+						get_repo_id(other_uri) === did &&
+						get_timestamp(other) < time &&
+						is_before(other_uri, missing_uri) &&
+						// Threads that we have the root of tend to have a lot of branches, so
+						// only go for conversations with the same person.
+						(is_root_missing || get_repo_id(other.reply!.parent.uri) === missing_did)
+					);
+				});
+
+				if (found !== undefined) {
+					const [found_uri] = found;
+					const list = later.get(found_uri);
+
+					earlier.set(uri, found_uri);
+					list !== undefined ? list.push(uri) : later.set(found_uri, [uri]);
+				}
+			}
+		}
+	}
+
+	return { earlier, later };
+}
+
+const TID_RE = /^[2-7a-z]{13}$/;
+
+/** Record keys are usually timestamps, it's all we know about when a missing post was made */
+function is_before(a: At.Uri, b: At.Uri) {
+	const a_rkey = get_record_key(a);
+	const b_rkey = get_record_key(b);
+
+	return !TID_RE.test(a_rkey) || !TID_RE.test(b_rkey) || a_rkey < b_rkey;
 }
