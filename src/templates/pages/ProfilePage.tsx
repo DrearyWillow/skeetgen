@@ -1,8 +1,7 @@
 import { repeat } from '@intrnl/jsx-to-string';
 
-import { get_asset_url, get_blob_url, get_relative_url, sanitize_did } from '../utils/url.ts';
+import { get_blob_url, get_relative_url, sanitize_did } from '../utils/url.ts';
 
-import { create_pagination } from '../utils/pagination.ts';
 import {
 	create_timeline_slices,
 	TIMELINE_LABELS,
@@ -12,6 +11,7 @@ import {
 
 import FeedPost from '../components/FeedPost.tsx';
 import Page from '../components/Page.tsx';
+import Pagination from '../components/Pagination.tsx';
 import { get_blob_str, type ContextData } from '../context.ts';
 import { format_long } from '../intl/number.ts';
 
@@ -34,7 +34,6 @@ export function ProfilePage({
 }: ProfilePageProps) {
 	const label = TIMELINE_LABELS[type];
 	const slices = create_timeline_slices(items);
-	const pagination = create_pagination(current_page, total_pages);
 
 	const prefix = `profile/${sanitize_did(profile_archive.profile.did)}`;
 	const profile = profile_archive.records.profile;
@@ -98,82 +97,7 @@ export function ProfilePage({
 				})}
 			</div>
 
-			<div class="ProfilePage__pagination">
-				{repeat(pagination, (val) => {
-					if (typeof val === 'number') {
-						return (
-							<a
-								aria-label={`Go to page ${val}`}
-								href={get_relative_url(`/${prefix}/${type}/${val}.html`)}
-								class={
-									'Interactive ProfilePage__page Interactive--primary' +
-									(val === current_page ? ' ProfilePage__page--active' : '')
-								}
-							>
-								{val}
-							</a>
-						);
-					}
-
-					if (val === 'prev') {
-						const disabled = current_page <= 1;
-
-						return (
-							<a
-								title={!disabled ? `Go to previous page` : undefined}
-								href={!disabled ? get_relative_url(`/${prefix}/${type}/${current_page - 1}.html`) : undefined}
-								class={
-									'ProfilePage__page' +
-									(!disabled ? ' Interactive Interactive--primary' : ' ProfilePage__page--disabled')
-								}
-							>
-								<svg class="ProfilePage__pageIcon ProfilePage__pageIcon--prev" viewBox="0 0 24 24">
-									<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
-								</svg>
-							</a>
-						);
-					}
-
-					if (val === 'next') {
-						const disabled = current_page >= total_pages;
-
-						return (
-							<a
-								title={!disabled ? `Go to next page` : undefined}
-								href={!disabled ? get_relative_url(`/${prefix}/${type}/${current_page + 1}.html`) : undefined}
-								class={
-									'ProfilePage__page' +
-									(!disabled ? ' Interactive Interactive--primary' : ' ProfilePage__page--disabled')
-								}
-							>
-								<svg class="ProfilePage__pageIcon ProfilePage__pageIcon--next" viewBox="0 0 24 24">
-									<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
-								</svg>
-							</a>
-						);
-					}
-
-					if (val === 'dots_start' || val === 'dots_end') {
-						return (
-							<div class="ProfilePage__page ProfilePage__page--disabled ProfilePage__pageInput">
-								<input
-									type="text"
-									inputmode="numeric"
-									min="1"
-									max={total_pages}
-									placeholder="…"
-									class="pageInput"
-									name="pageInput"
-								/>
-							</div>
-						);
-					}
-
-					return null;
-				})}
-			</div>
-
-			<script src={get_asset_url('page-input.js')}></script>
+			<Pagination dir={`/${prefix}/${type}`} current_page={current_page} total_pages={total_pages} />
 		</Page>
 	);
 }

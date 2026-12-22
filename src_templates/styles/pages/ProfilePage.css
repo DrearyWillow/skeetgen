@@ -5,29 +5,6 @@
 	@apply mx-[16px];
 }
 
-.ProfilePage__pagination {
-	@apply flex flex-wrap items-center justify-center gap-[8px] p-[16px];
-}
-.ProfilePage__page {
-	@apply rounded px-[10px] py-[4px] font-medium proportional-nums;
-}
-.ProfilePage__page--active {
-	@apply bg-neutral-700;
-}
-.ProfilePage__page--disabled {
-	@apply text-neutral-500/100;
-}
-.ProfilePage__pageIcon {
-	@apply mx-[-6px] h-[20px] w-[20px];
-}
-.ProfilePage__pageIcon--boundary {
-}
-.ProfilePage__pageIcon--prev {
-	rotate: 180deg;
-}
-.ProfilePage__pageIcon--next {
-}
-
 .ProfilePage__profileHeader {
 	@apply relative flex w-full flex-col;
 }
@@ -68,17 +45,4 @@
 }
 .ProfilePage__description {
 	@apply mt-[8px] max-w-prose text-base text-neutral-200;
-}
-
-.ProfilePage__pageInput {
-	padding: 0px 0px;
-}
-.ProfilePage__pageInput > .pageInput {
-	width: 2.5em;
-	text-align: center;
-	background: transparent;
-	border: none;
-	border-radius: 0.25em;
-	height: 1.4em;
-	color: inherit;
 }

@@ -1,8 +1,7 @@
 import { repeat } from '@intrnl/jsx-to-string';
 
-import { get_asset_url, get_relative_url } from '../utils/url.ts';
+import { get_relative_url } from '../utils/url.ts';
 
-import { create_pagination } from '../utils/pagination.ts';
 import {
 	create_timeline_slices,
 	TIMELINE_LABELS,
@@ -12,6 +11,7 @@ import {
 
 import FeedPost from '../components/FeedPost.tsx';
 import Page from '../components/Page.tsx';
+import Pagination from '../components/Pagination.tsx';
 
 export interface TimelinePageProps {
 	type: TimelineType;
@@ -23,8 +23,6 @@ export interface TimelinePageProps {
 export function TimelinePage({ type, current_page, total_pages, items }: TimelinePageProps) {
 	const label = TIMELINE_LABELS[type];
 	const slices = create_timeline_slices(items);
-
-	const pagination = create_pagination(current_page, total_pages);
 
 	return (
 		<Page title={`Timeline - ${label} (page ${current_page})`}>
@@ -59,82 +57,7 @@ export function TimelinePage({ type, current_page, total_pages, items }: Timelin
 				})}
 			</div>
 
-			<div class="TimelinePage__pagination">
-				{repeat(pagination, (val) => {
-					if (typeof val === 'number') {
-						return (
-							<a
-								aria-label={`Go to page ${val}`}
-								href={get_relative_url(`/timeline/${type}/${val}.html`)}
-								class={
-									'Interactive TimelinePage__page Interactive--primary' +
-									(val === current_page ? ' TimelinePage__page--active' : '')
-								}
-							>
-								{val}
-							</a>
-						);
-					}
-
-					if (val === 'prev') {
-						const disabled = current_page <= 1;
-
-						return (
-							<a
-								title={!disabled ? `Go to previous page` : undefined}
-								href={!disabled ? get_relative_url(`/timeline/${type}/${current_page - 1}.html`) : undefined}
-								class={
-									'TimelinePage__page' +
-									(!disabled ? ' Interactive Interactive--primary' : ' TimelinePage__page--disabled')
-								}
-							>
-								<svg class="TimelinePage__pageIcon TimelinePage__pageIcon--prev" viewBox="0 0 24 24">
-									<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
-								</svg>
-							</a>
-						);
-					}
-
-					if (val === 'next') {
-						const disabled = current_page >= total_pages;
-
-						return (
-							<a
-								title={!disabled ? `Go to next page` : undefined}
-								href={!disabled ? get_relative_url(`/timeline/${type}/${current_page + 1}.html`) : undefined}
-								class={
-									'TimelinePage__page' +
-									(!disabled ? ' Interactive Interactive--primary' : ' TimelinePage__page--disabled')
-								}
-							>
-								<svg class="TimelinePage__pageIcon TimelinePage__pageIcon--next" viewBox="0 0 24 24">
-									<path fill="currentColor" d="M10 6L8.59 7.41L13.17 12l-4.58 4.59L10 18l6-6z" />
-								</svg>
-							</a>
-						);
-					}
-
-					if (val === 'dots_start' || val === 'dots_end') {
-						return (
-							<div class="TimelinePage__page TimelinePage__page--disabled TimelinePage__pageInput">
-								<input
-									type="text"
-									inputmode="numeric"
-									min="1"
-									max={total_pages}
-									placeholder="…"
-									class="pageInput"
-									name="pageInput"
-								/>
-							</div>
-						);
-					}
-
-					return null;
-				})}
-			</div>
-
-			<script src={get_asset_url('page-input.js')}></script>
+			<Pagination dir={`/timeline/${type}`} current_page={current_page} total_pages={total_pages} />
 		</Page>
 	);
 }

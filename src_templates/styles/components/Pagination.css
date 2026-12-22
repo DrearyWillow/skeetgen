@@ -1,0 +1,31 @@
+.Pagination {
+	@apply flex flex-wrap items-center justify-center gap-[8px] p-[16px];
+}
+.Pagination__page {
+	@apply rounded px-[10px] py-[4px] font-medium proportional-nums;
+}
+.Pagination__page--active {
+	@apply bg-neutral-700;
+}
+.Pagination__page--disabled {
+	@apply text-neutral-500/100;
+}
+.Pagination__pageIcon {
+	@apply mx-[-6px] h-[20px] w-[20px];
+}
+.Pagination__pageIcon--prev {
+	rotate: 180deg;
+}
+
+.Pagination__pageInput {
+	@apply p-[0px];
+}
+.Pagination__pageInput > .pageInput {
+	width: 2.5em;
+	text-align: center;
+	background: transparent;
+	border: none;
+	border-radius: 0.25em;
+	height: 1.4em;
+	color: inherit;
+}

@@ -4,39 +4,3 @@
 .TimelinePage__feedSeparator {
 	@apply mx-[16px];
 }
-
-.TimelinePage__pagination {
-	@apply flex flex-wrap items-center justify-center gap-[8px] p-[16px];
-}
-.TimelinePage__page {
-	@apply rounded px-[10px] py-[4px] font-medium proportional-nums;
-}
-.TimelinePage__page--active {
-	@apply bg-neutral-700;
-}
-.TimelinePage__page--disabled {
-	@apply text-neutral-500/100;
-}
-.TimelinePage__pageIcon {
-	@apply mx-[-6px] h-[20px] w-[20px];
-}
-.TimelinePage__pageIcon--boundary {
-}
-.TimelinePage__pageIcon--prev {
-	rotate: 180deg;
-}
-.TimelinePage__pageIcon--next {
-}
-
-.TimelinePage__pageInput {
-	@apply p-[0px];
-}
-.TimelinePage__pageInput > .pageInput {
-	width: 2.5em;
-	text-align: center;
-	background: transparent;
-	border: none;
-	border-radius: 0.25em;
-	height: 1.4em;
-	color: inherit;
-}

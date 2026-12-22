@@ -32,35 +32,3 @@
 .QuotePage__feedSeparator {
 	@apply mx-[16px];
 }
-
-.QuotePage__pagination {
-	@apply flex flex-wrap items-center justify-center gap-[8px] p-[16px];
-}
-.QuotePage__page {
-	@apply rounded px-[10px] py-[4px] font-medium proportional-nums;
-}
-.QuotePage__page--active {
-	@apply bg-neutral-700;
-}
-.QuotePage__page--disabled {
-	@apply text-neutral-500/100;
-}
-.QuotePage__pageIcon {
-	@apply mx-[-6px] h-[20px] w-[20px];
-}
-.QuotePage__pageIcon--prev {
-	rotate: 180deg;
-}
-
-.QuotePage__pageInput {
-	padding: 0px 0px;
-}
-.QuotePage__pageInput > .pageInput {
-	width: 2.5em;
-	text-align: center;
-	background: transparent;
-	border: none;
-	border-radius: 0.25em;
-	height: 1.4em;
-	color: inherit;
-}
