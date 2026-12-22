@@ -103,8 +103,9 @@ export function write_tar_entry(entry: TarFileEntry): ArrayBuffer {
 	// write_str(buf, '0', 156, 12);
 	write_str(buf, is_directory ? '5' : '0', 156, 1);
 
-	// Ustar
-	write_str(buf, 'ustar00', 257, 8);
+	// Ustar, the magic is null-terminated and followed by the version. Other programs
+	// ignore the prefix field if it's not written that way.
+	write_str(buf, 'ustar\x0000', 257, 8);
 
 	// User ownership
 	write_str(buf, attrs.user ?? '', 265, 32);
