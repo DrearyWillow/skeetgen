@@ -156,7 +156,7 @@ export async function fetch_reposts(appview: string, uris: At.Uri[], signal: Abo
 	logger.log(`Saved ${found} of ${uris.length} reposts`);
 
 	if (gone > 0) {
-		logger.log(`${gone} reposted posts no longer exist`);
+		logger.log(`${gone} reposted posts are no longer available`);
 	}
 	if (hidden > 0) {
 		logger.log(`Skipped ${hidden} reposts from people who only show posts to logged-in users`);
