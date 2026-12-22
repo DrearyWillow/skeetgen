@@ -6,7 +6,7 @@
 }
 
 .EmbedVideo__videoContainer {
-	@apply relative w-full overflow-hidden;
+	@apply relative max-h-[500px] w-full overflow-hidden;
 }
 
 .EmbedVideo__videoContainer--aspectRatio {
@@ -14,11 +14,12 @@
 }
 
 .EmbedVideo__videoContainer--noRatio {
-	@apply max-h-[320px] min-h-[64px] min-w-[64px] max-w-full;
+	@apply min-h-[64px];
 }
 
 .EmbedVideo__video {
-	@apply h-full w-full bg-black object-cover text-[0px];
+	/* contain, not cover: tall videos get letterboxed instead of cropped */
+	@apply h-full max-h-[500px] w-full bg-black object-contain text-[0px];
 	display: block;
 }
 
