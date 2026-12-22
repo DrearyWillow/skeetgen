@@ -5,7 +5,7 @@ import babel from '@rollup/plugin-babel';
 import min from '@minify-html/node';
 
 export default defineConfig({
-	base: '/skeetgen/',
+	base: '/',
 	optimizeDeps: {
 		include: ['@intrnl/jsx-to-string/runtime'],
 	},

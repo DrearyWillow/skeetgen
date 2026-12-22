@@ -1,3 +1,5 @@
+hosted at [skeetgen.dreary.dev](https://skeetgen.dreary.dev). everything runs in your browser.
+
 ## disclaimer
 
 this is a fork of [mary](https://bsky.app/profile/did:plc:ia76kvnndjutgedggx2ibrem)'s [skeetgen](https://mary-ext.codeberg.page/skeetgen/) ([source code](https://codeberg.org/mary-ext/skeetgen)).<br>
