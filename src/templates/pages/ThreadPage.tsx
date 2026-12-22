@@ -283,7 +283,7 @@ function get_embed_head(archive: ContextData, post: AppBskyFeedPost.Record, path
 			record = embed.record.record;
 
 			if (media.$type === 'app.bsky.embed.images') {
-				images = images;
+				images = media.images;
 			}
 
 			if (media.$type === 'app.bsky.embed.video') {
