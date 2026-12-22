@@ -12,7 +12,10 @@
 }
 :root.is-outside-hidden
 	.ReplyTree:has(> .ReplyTree__children):not(
-		:has(> .ReplyTree__children .ReplyTree:not(.Outside), > .ReplyTree__children .ReplyTree__hasMore)
+		:has(
+			> .ReplyTree__children .ReplyTree:not(.Outside),
+			> .ReplyTree__children .ReplyTree__hasMore:not(.Outside)
+		)
 	)
 	> .ReplyPost
 	.ReplyPost__hasChildrenLine {

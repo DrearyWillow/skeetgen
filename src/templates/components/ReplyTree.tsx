@@ -39,15 +39,31 @@ function ReplyTree({ uri, post, depth, has_next, archive }: ReplyTreeProps) {
 		));
 	};
 
-	const render_has_more = () => {
+	const render_has_more_link = (count: number, class_name = '') => {
 		return (
-			<div class="ReplyTree__hasMore">
+			<div class={'ReplyTree__hasMore' + class_name}>
 				<div class="ReplyTree__hasMoreLine"></div>
 
 				<a href={get_post_url(uri)} class="Link ReplyTree__hasMoreText">
-					show {children.length} {children.length === 1 ? 'reply' : 'replies'}
+					show {count} {count === 1 ? 'reply' : 'replies'}
 				</a>
 			</div>
+		);
+	};
+
+	const render_has_more = () => {
+		// How many are left when posts from other people are hidden
+		const own_count = children.filter(([uri]) => ctx.posts.has(uri) || ctx.connected.has(uri)).length;
+
+		if (own_count === children.length) {
+			return render_has_more_link(own_count);
+		}
+
+		return (
+			<>
+				{render_has_more_link(children.length, ' Outside')}
+				{own_count > 0 ? render_has_more_link(own_count, ' OutsideHidden') : null}
+			</>
 		);
 	};
 
