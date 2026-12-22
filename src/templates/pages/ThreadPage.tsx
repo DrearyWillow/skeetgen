@@ -111,7 +111,7 @@ export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: Threa
 		if (reply !== undefined) {
 			{
 				const parent_uri = reply.parent.uri;
-                if (!is_ancestor_overflowing) top_uri = parent_uri
+				if (!is_ancestor_overflowing) top_uri = parent_uri;
 				const repo = get_repo_id(parent_uri);
 
 				reply_state = ctx.has(repo) ? ExternalReply.SAME_USER : ExternalReply.YES;
@@ -121,7 +121,7 @@ export function ThreadPage({ uri, post, ctx, graph, posts, quotes, path }: Threa
 				const reply_root_uri = reply.root.uri;
 				const repo = get_repo_id(reply_root_uri);
 
-				if (ctx.has(repo) && graph.has(reply_root_uri)) {
+				if (ctx.has(repo) && posts.has(reply_root_uri)) {
 					root_uri = reply_root_uri;
 				}
 			}
