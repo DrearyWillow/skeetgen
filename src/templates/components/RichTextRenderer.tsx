@@ -2,7 +2,7 @@ import { repeat, type TrustedHTML } from '@intrnl/jsx-to-string';
 
 import { segment_richtext } from '../utils/richtext/segmentize.ts';
 import type { Facet } from '../utils/richtext/types.ts';
-import { get_bsky_app_url } from '../utils/url.ts';
+import { get_bsky_app_url, get_safe_url } from '../utils/url.ts';
 
 export interface RichTextRendererProps {
 	text: string;
@@ -27,7 +27,7 @@ function RichTextRenderer({ text, facets }: RichTextRendererProps) {
 
 				if (link) {
 					return (
-						<a href={link.uri} target="_blank" rel="noopener noreferrer nofollow" class="Link">
+						<a href={get_safe_url(link.uri)} target="_blank" rel="noopener noreferrer nofollow" class="Link">
 							{text}
 						</a>
 					);

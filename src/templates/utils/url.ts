@@ -44,6 +44,15 @@ export function get_bsky_app_url(uri: At.Uri) {
 	throw new Error(`unsupported uri: ${uri}`);
 }
 
+/** Drops links that would run code on the page when clicked, posts can link to anything */
+export function get_safe_url(url: string) {
+	try {
+		return /^(javascript|data|vbscript):$/.test(new URL(url).protocol) ? undefined : url;
+	} catch {
+		return url;
+	}
+}
+
 export function get_tid_segment(rkey: string) {
 	// Use whatever's left after removing the last 10 characters as the bucket.
 	const split = -10;
