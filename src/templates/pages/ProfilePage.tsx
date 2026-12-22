@@ -69,6 +69,15 @@ export function ProfilePage({
 
 			<hr />
 
+			{total_pages > 1 ? (
+				<Pagination
+					dir={`/${prefix}/${type}`}
+					current_page={current_page}
+					total_pages={total_pages}
+					compact={true}
+				/>
+			) : null}
+
 			<div class="ProfilePage__feed">
 				{repeat(items, (slice, idx) => {
 					return (

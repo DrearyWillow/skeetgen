@@ -8,9 +8,11 @@ export interface PaginationProps {
 	dir: string;
 	current_page: number;
 	total_pages: number;
+	/** Leave out the page number form, for when there's another one on the page */
+	compact?: boolean;
 }
 
-function Pagination({ dir, current_page, total_pages }: PaginationProps) {
+function Pagination({ dir, current_page, total_pages, compact }: PaginationProps) {
 	const items = create_pagination(current_page, total_pages);
 	const has_gaps = items.includes('dots_start') || items.includes('dots_end');
 
@@ -56,7 +58,7 @@ function Pagination({ dir, current_page, total_pages }: PaginationProps) {
 				})}
 			</div>
 
-			{has_gaps ? (
+			{has_gaps && !compact ? (
 				<>
 					<form class="Pagination__jump" hidden>
 						<label>

@@ -29,6 +29,15 @@ export function TimelinePage({ type, current_page, total_pages, items }: Timelin
 
 			<hr />
 
+			{total_pages > 1 ? (
+				<Pagination
+					dir={`/timeline/${type}`}
+					current_page={current_page}
+					total_pages={total_pages}
+					compact={true}
+				/>
+			) : null}
+
 			<div class="TimelinePage__feed">
 				{repeat(items, (slice, idx) => {
 					return (
