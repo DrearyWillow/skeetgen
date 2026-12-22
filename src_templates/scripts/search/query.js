@@ -13,6 +13,8 @@
  * @property {number} flags
  * @property {string} alt
  * @property {Author} author
+ * @property {string} reply_to DID of who the post is replying to, or an empty string
+ * @property {string[]} links
  * @property {string} folded_text
  * @property {string} folded_alt
  */
@@ -43,9 +45,10 @@ export function fold(str) {
 
 /**
  * @param {string} raw
+ * @param {Map<string, Author>} known_authors Accounts in the archive, by their DID
  * @returns {Query}
  */
-export function parse_query(raw) {
+export function parse_query(raw, known_authors) {
 	// loosely based on palomar
 	// https://github.com/bluesky-social/indigo/blob/main/search/parse_query.go
 
@@ -101,6 +104,31 @@ export function parse_query(raw) {
 				continue;
 			}
 
+			if (name === 'replyto') {
+				const matches = match_author(value);
+
+				filters.push(({ reply_to }) => {
+					// Handles are only known for accounts in the archive
+					const author = known_authors.get(reply_to) ?? { did: reply_to, handle: '' };
+					return reply_to !== '' && matches(author);
+				});
+				continue;
+			}
+
+			if (name === 'domain') {
+				const domain = value.toLowerCase().replace(/^www\./, '');
+
+				filters.push(({ links }) => links.some((link) => is_domain(link, domain)));
+				continue;
+			}
+
+			if (name === 'http' || name === 'https') {
+				const url = normalize_url(part);
+
+				filters.push(({ links }) => links.some((link) => normalize_url(link).startsWith(url)));
+				continue;
+			}
+
 			if (name === 'since' || name === 'until') {
 				// Without a timezone, so it's in the user's local time
 				const ts = new Date(`${value}T00:00:00`).getTime();
@@ -134,6 +162,27 @@ export function parse_query(raw) {
 function match_author(actor) {
 	const id = actor.replace(/^@/, '').toLowerCase();
 	return (author) => author.handle.toLowerCase() === id || author.did.toLowerCase() === id;
+}
+
+/**
+ * Also matches on subdomains
+ * @param {string} link
+ * @param {string} domain
+ */
+function is_domain(link, domain) {
+	try {
+		return `.${new URL(link).hostname}`.endsWith(`.${domain}`);
+	} catch {
+		return false;
+	}
+}
+
+/** @param {string} url */
+function normalize_url(url) {
+	return url
+		.toLowerCase()
+		.replace(/^https?:\/\/(www\.)?/, '')
+		.replace(/\/$/, '');
 }
 
 /**

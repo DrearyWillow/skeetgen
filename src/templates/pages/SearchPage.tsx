@@ -1,11 +1,11 @@
 import { get_page_context } from '../context.ts';
 import { html } from '@intrnl/jsx-to-string';
 
-import { get_asset_url, get_tid_segment, sanitize_did } from '../utils/url.ts';
+import { get_asset_url, get_repo_id, get_tid_segment, sanitize_did } from '../utils/url.ts';
 
 import Page from '../components/Page.tsx';
 import type { ExtendedEmbed } from '../utils/embed.ts';
-import type { At } from '@mary/bluesky-client/lexicons';
+import type { AppBskyFeedPost, At } from '@mary/bluesky-client/lexicons';
 
 const enum PostFlags {
 	HAS_EMBED_IMAGE = 1 << 0,
@@ -22,7 +22,17 @@ type MinimumProfile = {
 	did: At.DID;
 };
 
-type PostEntry = [rkey: string, text: string, ts: number, flag: number, alt: string, profile: MinimumProfile];
+type PostEntry = [
+	postref: string,
+	text: string,
+	ts: number,
+	flag: number,
+	alt: string,
+	profile: MinimumProfile,
+	/** DID of who this is replying to */
+	reply_to: string,
+	links: string[],
+];
 
 const is_nan = Number.isNaN;
 
@@ -84,13 +94,14 @@ export function SearchPage() {
 				}
 
 				const alt = alt_parts.join(' ');
+				const reply_to = post.reply ? get_repo_id(post.reply.parent.uri) : '';
 
 				if (!text && !alt) {
 					continue;
 				}
 
 				const postref = `${sanitize_did(did)}/${get_tid_segment(rkey)}`;
-				entries.push([postref, text, is_ts_valid ? ts : 0, flag, alt, profile]);
+				entries.push([postref, text, is_ts_valid ? ts : 0, flag, alt, profile, reply_to, get_links(post)]);
 			}
 		}
 	}
@@ -116,6 +127,28 @@ export function SearchPage() {
 			</div>
 		</Page>
 	);
+}
+
+/** Links in both the post's text and its link card, without duplicates */
+function get_links(post: AppBskyFeedPost.Record) {
+	const links = new Set<string>();
+
+	for (const facet of post.facets ?? []) {
+		for (const feature of facet.features) {
+			if (feature.$type === 'app.bsky.richtext.facet#link') {
+				links.add(feature.uri);
+			}
+		}
+	}
+
+	const embed = post.embed as ExtendedEmbed | undefined;
+	const media = embed?.$type === 'app.bsky.embed.recordWithMedia' ? embed.media : embed;
+
+	if (media?.$type === 'app.bsky.embed.external') {
+		links.add(media.external.uri);
+	}
+
+	return Array.from(links);
 }
 
 function push_alt_part(alt_parts: string[], embed: ExtendedEmbed) {

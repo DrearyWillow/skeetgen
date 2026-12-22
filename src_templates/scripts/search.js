@@ -1,12 +1,14 @@
 import { app, h, memo, text } from './dependencies/hyperapp.js';
 import { fold, parse_query, search } from './search/query.js';
 
-/** @import { Post } from './search/query.js' */
+/** @import { Author, Post } from './search/query.js' */
 
 const RESULTS_PER_BATCH = 50;
 
 /** @type {Post[]} */
 const posts = [];
+/** @type {Map<string, Author>} */
+const authors = new Map();
 
 // Grab the JSON that's been embedded into the page
 {
@@ -14,7 +16,9 @@ const posts = [];
 	const node = document.getElementById('search-json');
 	node.remove();
 
-	for (const [ref, post_text, ts, flags, alt, author] of JSON.parse(node.textContent)) {
+	for (const [ref, post_text, ts, flags, alt, author, reply_to, links] of JSON.parse(node.textContent)) {
+		authors.set(author.did, author);
+
 		posts.push({
 			ref: ref,
 			text: post_text,
@@ -22,6 +26,8 @@ const posts = [];
 			flags: flags,
 			alt: alt,
 			author: author,
+			reply_to: reply_to,
+			links: links,
 			folded_text: fold(post_text),
 			folded_alt: fold(alt),
 		});
@@ -91,7 +97,7 @@ const posts = [];
 	});
 
 	function update_results() {
-		results = search(posts, parse_query(query));
+		results = search(posts, parse_query(query, authors));
 		shown = RESULTS_PER_BATCH;
 
 		if (sort === SORT_NEW) {
