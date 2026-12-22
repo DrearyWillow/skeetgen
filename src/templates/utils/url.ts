@@ -48,7 +48,11 @@ export function get_tid_segment(rkey: string) {
 	// Use whatever's left after removing the last 10 characters as the bucket.
 	const split = -10;
 
-	return `${rkey.slice(0, split)}/${rkey.slice(split)}`;
+	// Custom record keys can be shorter than that, and an empty bucket would throw
+	// off every relative link on the page.
+	const bucket = rkey.slice(0, split) || '_';
+
+	return `${bucket}/${rkey.slice(split)}`;
 }
 
 export function get_cid_segment(cid: string) {
