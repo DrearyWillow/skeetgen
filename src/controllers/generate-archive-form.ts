@@ -30,7 +30,9 @@ import {
 import { chunked } from '../templates/utils/misc.ts';
 import { create_posts_graph } from '../templates/utils/posts.ts';
 import {
+	create_timeline_slices,
 	create_timelines,
+	paginate_slices,
 	TIMELINE_TYPES,
 	type PostTuple,
 	type TimelineType,
@@ -50,6 +52,8 @@ import { ProfilePage } from '../templates/pages/ProfilePage.tsx';
 import { QuotePage } from '../templates/pages/QuotePage.tsx';
 
 const supports_fsa = 'showDirectoryPicker' in globalThis;
+
+const POSTS_PER_PAGE = 50;
 
 const decoder = new TextDecoder();
 
@@ -211,8 +215,9 @@ class GenerateArchiveForm extends HTMLElement {
 
 			for (const type of TIMELINE_TYPES) {
 				const dir = `profile/${sanitize_did(did)}/${type}`;
+				const pages = paginate_slices(create_timeline_slices(timelines[type]), POSTS_PER_PAGE);
 
-				await write_paginated(writable, ctx, dir, timelines[type], (page) =>
+				await write_paginated(writable, ctx, dir, pages, (page) =>
 					ProfilePage({ ...page, type: type, profile_archive: archive, post_counts: post_counts }),
 				);
 			}
@@ -225,7 +230,9 @@ class GenerateArchiveForm extends HTMLElement {
 		const timelines = create_timelines(ctx.posts);
 
 		for (const type of TIMELINE_TYPES) {
-			await write_paginated(writable, ctx, `timeline/${type}`, timelines[type], (page) =>
+			const pages = paginate_slices(create_timeline_slices(timelines[type]), POSTS_PER_PAGE);
+
+			await write_paginated(writable, ctx, `timeline/${type}`, pages, (page) =>
 				TimelinePage({ ...page, type: type }),
 			);
 		}
@@ -468,7 +475,9 @@ class GenerateArchiveForm extends HTMLElement {
 		signal.throwIfAborted();
 
 		for (const [uri, quote_uris] of ctx.quotes) {
-			await write_paginated(writable, ctx, `quotes/${uri_to_postref(uri)}`, quote_uris, (page) =>
+			const pages = chunked(quote_uris, POSTS_PER_PAGE);
+
+			await write_paginated(writable, ctx, `quotes/${uri_to_postref(uri)}`, pages, (page) =>
 				QuotePage({ ...page, uri: uri, total_quotes: quote_uris.length }),
 			);
 		}
@@ -569,18 +578,14 @@ async function write_paginated<T>(
 	writable: FileSystemWritableFileStream,
 	ctx: BaseContext,
 	dir: string,
-	items: T[],
+	pages: T[][],
 	render: (page: PaginatedPage<T>) => TrustedHTML,
 ) {
-	const pages = chunked(items, 50);
+	const ilen = Math.max(pages.length, 1);
 
-	if (pages.length === 0) {
-		pages.push([]);
-	}
-
-	for (let i = 0, ilen = pages.length; i < ilen; i++) {
+	for (let i = 0; i < ilen; i++) {
 		await write_page(writable, ctx, `${dir}/${i + 1}.html`, () =>
-			render({ current_page: i + 1, total_pages: ilen, items: pages[i] }),
+			render({ current_page: i + 1, total_pages: ilen, items: pages[i] ?? [] }),
 		);
 	}
 }

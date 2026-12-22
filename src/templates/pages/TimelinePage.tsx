@@ -2,12 +2,7 @@ import { repeat } from '@intrnl/jsx-to-string';
 
 import { get_relative_url } from '../utils/url.ts';
 
-import {
-	create_timeline_slices,
-	TIMELINE_LABELS,
-	type PostTuple,
-	type TimelineType,
-} from '../utils/timeline.ts';
+import { TIMELINE_LABELS, type TimelineSlice, type TimelineType } from '../utils/timeline.ts';
 
 import FeedPost from '../components/FeedPost.tsx';
 import Page from '../components/Page.tsx';
@@ -17,12 +12,11 @@ export interface TimelinePageProps {
 	type: TimelineType;
 	current_page: number;
 	total_pages: number;
-	items: PostTuple[];
+	items: TimelineSlice[];
 }
 
 export function TimelinePage({ type, current_page, total_pages, items }: TimelinePageProps) {
 	const label = TIMELINE_LABELS[type];
-	const slices = create_timeline_slices(items);
 
 	return (
 		<Page title={`Timeline - ${label} (page ${current_page})`}>
@@ -36,7 +30,7 @@ export function TimelinePage({ type, current_page, total_pages, items }: Timelin
 			<hr />
 
 			<div class="TimelinePage__feed">
-				{repeat(slices, (slice, idx) => {
+				{repeat(items, (slice, idx) => {
 					return (
 						<>
 							{idx !== 0 ? <hr class="TimelinePage__feedSeparator" /> : null}

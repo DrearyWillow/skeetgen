@@ -2,12 +2,7 @@ import { repeat } from '@intrnl/jsx-to-string';
 
 import { get_blob_url, get_relative_url, sanitize_did } from '../utils/url.ts';
 
-import {
-	create_timeline_slices,
-	TIMELINE_LABELS,
-	type PostTuple,
-	type TimelineType,
-} from '../utils/timeline.ts';
+import { TIMELINE_LABELS, type TimelineSlice, type TimelineType } from '../utils/timeline.ts';
 
 import FeedPost from '../components/FeedPost.tsx';
 import Page from '../components/Page.tsx';
@@ -19,7 +14,7 @@ export interface ProfilePageProps {
 	type: TimelineType;
 	current_page: number;
 	total_pages: number;
-	items: PostTuple[];
+	items: TimelineSlice[];
 	profile_archive: ContextData;
 	post_counts: Record<TimelineType, number>;
 }
@@ -33,7 +28,6 @@ export function ProfilePage({
 	post_counts,
 }: ProfilePageProps) {
 	const label = TIMELINE_LABELS[type];
-	const slices = create_timeline_slices(items);
 
 	const prefix = `profile/${sanitize_did(profile_archive.profile.did)}`;
 	const profile = profile_archive.records.profile;
@@ -76,7 +70,7 @@ export function ProfilePage({
 			<hr />
 
 			<div class="ProfilePage__feed">
-				{repeat(slices, (slice, idx) => {
+				{repeat(items, (slice, idx) => {
 					return (
 						<>
 							{idx !== 0 ? <hr class="ProfilePage__feedSeparator" /> : null}

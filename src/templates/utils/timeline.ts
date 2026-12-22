@@ -13,65 +13,89 @@ export interface TimelineSlice {
 	items: TimelineItem[];
 }
 
-function is_next_in_slice(slice: TimelineSlice, item: TimelineItem) {
-	const items = slice.items;
-	const last = items[items.length - 1];
-
-	const reply = item.post.reply;
-	return reply !== undefined && last.uri === reply.parent.uri;
-}
-function is_first_in_slice(slice: TimelineSlice, item: TimelineItem) {
-	const items = slice.items;
-	const first = items[0];
-
-	const reply = first.post.reply;
-	return reply !== undefined && reply.parent.uri === item.uri;
-}
-
+/**
+ * Groups replies with the posts they're replying to, with the most recently
+ * active threads first. Expects posts to be sorted by newest-first.
+ */
 export function create_timeline_slices(arr: PostTuple[]) {
-	const slices: TimelineSlice[] = [];
-	let jlen = 0;
+	// Slices by the URI of their last post, for posts continuing it.
+	const by_last = new Map<At.Uri, TimelineSlice>();
+	// Slices by the URI that their first post is replying to, in case the parent
+	// comes up later on, this happens if they have wrong dates.
+	const by_parent = new Map<At.Uri, TimelineSlice>();
 
-	loop: for (let i = arr.length - 1; i >= 0; i--) {
+	// Posts that we've gone through so far.
+	const seen = new Map<At.Uri, TimelineItem>();
+
+	// Deleting and readding a slice moves it to the end, so that a new reply
+	// doesn't get buried by what was posted in-between it and the parent post.
+	const slices = new Set<TimelineSlice>();
+
+	for (let i = arr.length - 1; i >= 0; i--) {
 		const [uri, post] = arr[i];
 
-		const item: TimelineItem = {
-			uri: uri,
-			post: post,
-		};
+		const item: TimelineItem = { uri: uri, post: post };
+		const parent_uri = post.reply?.parent.uri;
 
-		// if we find a matching slice and it's currently not in front, then bump
-		// it to the front. this is so that new reply don't get buried away because
-		// there's multiple posts separating it and the parent post.
-		for (let j = 0; j < jlen; j++) {
-			const slice = slices[j];
+		seen.set(uri, item);
 
-			if (is_first_in_slice(slice, item)) {
-				slice.items.unshift(item);
+		let slice = by_parent.get(uri);
 
-				if (j !== 0) {
-					slices.splice(j, 1);
-					slices.unshift(slice);
-				}
+		if (slice !== undefined) {
+			by_parent.delete(uri);
+			slice.items.unshift(item);
 
-				continue loop;
-			} else if (is_next_in_slice(slice, item)) {
-				slice.items.push(item);
+			if (parent_uri !== undefined) {
+				by_parent.set(parent_uri, slice);
+			}
+		} else if (parent_uri !== undefined && (slice = by_last.get(parent_uri)) !== undefined) {
+			by_last.delete(parent_uri);
+			slice.items.push(item);
 
-				if (j !== 0) {
-					slices.splice(j, 1);
-					slices.unshift(slice);
-				}
+			by_last.set(uri, slice);
+		} else {
+			// The parent might already have another reply following it, repeat it here
+			// so that this one still has some context.
+			const parent = parent_uri !== undefined ? seen.get(parent_uri) : undefined;
 
-				continue loop;
+			slice = { items: parent !== undefined ? [parent, item] : [item] };
+			by_last.set(uri, slice);
+
+			if (parent_uri !== undefined && parent === undefined) {
+				by_parent.set(parent_uri, slice);
 			}
 		}
 
-		slices.unshift({ items: [item] });
-		jlen++;
+		slices.delete(slice);
+		slices.add(slice);
 	}
 
-	return slices;
+	return Array.from(slices).reverse();
+}
+
+/** Splits slices into pages of roughly `size` posts, without cutting one in half. */
+export function paginate_slices(slices: TimelineSlice[], size: number) {
+	const pages: TimelineSlice[][] = [];
+
+	let page: TimelineSlice[] = [];
+	let count = 0;
+
+	for (const slice of slices) {
+		if (count > 0 && count + slice.items.length > size) {
+			pages.push(page);
+			page = [];
+			count = 0;
+		}
+
+		page.push(slice);
+		count += slice.items.length;
+	}
+
+	if (page.length > 0) {
+		pages.push(page);
+	}
+
+	return pages;
 }
 
 export type TimelineType = 'posts' | 'with_replies' | 'media' | 'videos';
