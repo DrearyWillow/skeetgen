@@ -22,8 +22,15 @@
 /** @typedef {(post: Post) => boolean} Filter */
 
 /**
+ * @typedef {object} Term
+ * @property {RegExp} regex What posts have to match
+ * @property {RegExp} whole Same, but without the wildcards around it, for ranking
+ * whole words over parts of one
+ */
+
+/**
  * @typedef {object} Query
- * @property {string[]} terms Folded words and phrases to look for
+ * @property {Term[]} terms Words and phrases to look for
  * @property {Filter[]} filters
  */
 
@@ -52,7 +59,7 @@ export function parse_query(raw, known_authors) {
 	// loosely based on palomar
 	// https://github.com/bluesky-social/indigo/blob/main/search/parse_query.go
 
-	/** @type {string[]} */
+	/** @type {Term[]} */
 	const terms = [];
 	/** @type {Filter[]} */
 	const filters = [];
@@ -67,7 +74,8 @@ export function parse_query(raw, known_authors) {
 			const term = fold(phrase);
 
 			if (term) {
-				negated ? filters.push(exclude(term)) : terms.push(term);
+				const regex = whole_word_regex(term);
+				negated ? filters.push(exclude(regex)) : terms.push({ regex, whole: regex });
 			}
 
 			continue;
@@ -77,7 +85,7 @@ export function parse_query(raw, known_authors) {
 			const term = fold(part.slice(1));
 
 			if (term) {
-				filters.push(exclude(term));
+				filters.push(exclude(word_regex(term)));
 			}
 
 			continue;
@@ -143,7 +151,7 @@ export function parse_query(raw, known_authors) {
 		const term = fold(part);
 
 		if (term) {
-			terms.push(term);
+			terms.push({ regex: word_regex(term), whole: whole_word_regex(trim_wildcards(term)) });
 		}
 	}
 
@@ -186,20 +194,66 @@ function normalize_url(url) {
 }
 
 /**
- * Unlike what's being searched for, exclusions only match on whole words,
- * excluding `the` shouldn't be getting rid of `they` and `other` as well.
- * @param {string} term
+ * @param {RegExp} regex
  * @returns {Filter}
  */
-function exclude(term) {
-	const regex = whole_word_regex(term);
+function exclude(regex) {
 	return (post) => !regex.test(post.folded_text) && !regex.test(post.folded_alt);
 }
 
-/** @param {string} term */
+// These are written without spaces between words, or with particles attached to
+// them, so there's no telling where a word ends.
+const UNSPACED = ['Han', 'Hiragana', 'Katakana', 'Hangul', 'Thai', 'Lao', 'Khmer', 'Myanmar']
+	.map((script) => `\\p{Script_Extensions=${script}}`)
+	.join('');
+
+const WORD_CHAR = `(?![${UNSPACED}])[\\p{L}\\p{N}]`;
+
+const STARTS_WITH_WORD_CHAR = new RegExp(`^${WORD_CHAR}`, 'u');
+const ENDS_WITH_WORD_CHAR = new RegExp(`${WORD_CHAR}$`, 'u');
+
+/** @param {string} str */
+function escape_regex(str) {
+	return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Matches the term as long as it isn't a part of a longer word. Sides that aren't
+ * a letter or number can be next to anything, like the end of `c++`, or emojis.
+ * @param {string} term
+ */
 function whole_word_regex(term) {
-	const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	return new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u');
+	const start = STARTS_WITH_WORD_CHAR.test(term) ? `(?<!${WORD_CHAR})` : '';
+	const end = ENDS_WITH_WORD_CHAR.test(term) ? `(?!${WORD_CHAR})` : '';
+
+	return new RegExp(start + escape_regex(term) + end, 'u');
+}
+
+/**
+ * Leaves terms that are nothing but asterisks alone
+ * @param {string} term
+ */
+function trim_wildcards(term) {
+	return term.replace(/^\*+(?=[^*])|(?<=[^*])\*+$/g, '');
+}
+
+/**
+ * Same as `whole_word_regex`, but with `*` standing in for the rest of a word:
+ * `ren*` finds `render`, `*ren` finds `children`, and `*ren*` finds `parents`.
+ * @param {string} term
+ */
+function word_regex(term) {
+	if (/^\*+$/.test(term)) {
+		return whole_word_regex(term);
+	}
+
+	const start = STARTS_WITH_WORD_CHAR.test(term) ? `(?<!${WORD_CHAR})` : '';
+	const end = ENDS_WITH_WORD_CHAR.test(term) ? `(?!${WORD_CHAR})` : '';
+
+	// Asterisks in the post are fine too, so that `f*ck` also finds itself
+	const inner = trim_wildcards(term).split(/\*+/).map(escape_regex).join('[\\p{L}\\p{N}*]*');
+
+	return new RegExp(start + inner + end, 'u');
 }
 
 /**
@@ -214,26 +268,25 @@ export function search(posts, { terms, filters }) {
 		return [];
 	}
 
-	const words = terms.map(whole_word_regex);
-
 	/** @type {{ post: Post, score: number }[]} */
 	const matches = [];
 
 	loop: for (const post of posts) {
 		let score = 0;
 
-		for (let i = 0; i < terms.length; i++) {
-			const in_text = post.folded_text.includes(terms[i]);
+		for (const { regex, whole } of terms) {
+			const in_text = regex.test(post.folded_text);
 
-			if (!in_text && !post.folded_alt.includes(terms[i])) {
+			if (!in_text && !regex.test(post.folded_alt)) {
 				continue loop;
 			}
 
-			// Whole words over parts of one, and then post text over anything else
-			if (words[i].test(in_text ? post.folded_text : post.folded_alt)) {
+			// Whole words over parts of one, and then post text over alt text
+			if (whole.test(post.folded_text)) {
+				score += 3;
+			} else if (whole.test(post.folded_alt)) {
 				score += 2;
-			}
-			if (in_text) {
+			} else if (in_text) {
 				score += 1;
 			}
 		}

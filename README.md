@@ -11,6 +11,7 @@ changes:
 - adds quote pages
 - adds video support
 - adds alt text search
+- search matches whole words (`ren` won't find `parents`), use `ren*`, `*ren` or `*ren*` for parts of words
 - adds alt text button (uses js, probably warrants more consideration as a deviation)
 - adds page input buttons (uses js)
 - adds execute permissions to blob directory so images can be loaded properly
@@ -27,8 +28,6 @@ maybe i'll clean it up next weekend (clueless).
   - from: should support did as well as handle because of the multi-handle or no-handle problem
   - weird sorting rn, maybe paramaterize? maybe move sort into filter? process_results?
   - too many kasey results in the thing, dunno why
-  - consider modifying search to tokenize forward or full
-    - maybe conditionally switch to a separate flexsearch document if the search string contains "\*" or something
 - threadpage parent uri broken a little, need to fix
 - alt text link chips (like [drearycore](https://github.com/DrearyWillow/drearycore))
 - add clickable links inside of alt text modal
